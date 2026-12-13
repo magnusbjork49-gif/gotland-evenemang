@@ -1,64 +1,44 @@
 {
   "open_calendars": [
-    {
-      "name": "Norra Gotlands pastorat",
-      "url": "https://www.svenskakyrkan.se/norragotland/kalender",
-      "region": "norra",
-      "type": "church"
-    },
-    {
-      "name": "Visby domkyrkoförsamling",
-      "url": "https://www.svenskakyrkan.se/visby",
-      "region": "visby",
-      "type": "church"
-    },
-    {
-      "name": "Romaklosters pastorat",
-      "url": "https://www.svenskakyrkan.se/romakloster",
-      "region": "mellersta",
-      "type": "church"
-    },
-    {
-      "name": "Klinte pastorat",
-      "url": "https://www.svenskakyrkan.se/klinte",
-      "region": "mellersta",
-      "type": "church"
-    },
-    {
-      "name": "Sudrets pastorat",
-      "url": "https://www.svenskakyrkan.se/sudret",
-      "region": "sodra",
-      "type": "church"
-    },
-    {
-      "name": "Gotland.com Evenemang",
-      "url": "https://gotland.com/besoka-uppleva/alla-evenemang/",
-      "region": "visby",
-      "type": "calendar"
-    },
-    {
-      "name": "Gotlands Museum Program",
-      "url": "https://www.gotlandsmuseum.se/kalendarium/",
-      "region": "visby",
-      "type": "calendar"
-    }
+    { "name": "Gotland.com Evenemang", "url": "https://gotland.com/besoka-uppleva/alla-evenemang/", "region": "visby", "type": "calendar", "lat": 57.6348, "lng": 18.2948 },
+    { "name": "Gotland.com Idrott & Friluftsliv", "url": "https://gotland.com/besoka-uppleva/friluftsliv-natur/evenemang-idrott-och-friluftsliv/", "region": "visby", "type": "sport", "lat": 57.6348, "lng": 18.2948 },
+    { "name": "Gotlands Sportkalender (Alla divisioner)", "url": "https://gotlandgamefinder.app/", "region": "visby", "type": "sport", "lat": 57.6256, "lng": 18.3182 },
+    { "name": "Idrottens Ö – Evenemang", "url": "https://idrottenso.se/evenemang-pa-gotland/", "region": "visby", "type": "sport", "lat": 57.6256, "lng": 18.3182 },
+    { "name": "Gotlands Museum Program", "url": "https://www.gotlandsmuseum.se/kalendarium/", "region": "visby", "type": "calendar", "lat": 57.6414, "lng": 18.2923 },
+    { "name": "Svenska Loppisar – Gotland", "url": "https://svenskaloppisar.se/gotland/", "region": "visby", "type": "market", "lat": 57.6348, "lng": 18.2948 },
+    { "name": "Norra Gotlands pastorat", "url": "https://www.svenskakyrkan.se/norragotland/kalender", "region": "norra", "type": "church", "lat": 57.8260, "lng": 18.9210 },
+    { "name": "Visby domkyrkoförsamling", "url": "https://www.svenskakyrkan.se/visby", "region": "visby", "type": "church", "lat": 57.6419, "lng": 18.2974 },
+    { "name": "Romaklosters pastorat", "url": "https://www.svenskakyrkan.se/romakloster", "region": "mellersta", "type": "church", "lat": 57.5284, "lng": 18.4426 },
+    { "name": "Klinte pastorat", "url": "https://www.svenskakyrkan.se/klinte", "region": "mellersta", "type": "church", "lat": 57.3879, "lng": 18.2036 },
+    { "name": "Sudrets pastorat", "url": "https://www.svenskakyrkan.se/sudret", "region": "sodra", "type": "church", "lat": 57.0345, "lng": 18.2683 }
   ],
   "facebook_pages": [
-    { "name": "Wisby Strand", "url": "https://www.facebook.com/wisbystrand", "region": "visby", "frequency": "daily" },
-    { "name": "Donners Event", "url": "https://www.facebook.com/donnersevent", "region": "visby", "frequency": "daily" },
-    { "name": "Visby IBK", "url": "https://www.facebook.com/visbyibk", "region": "visby", "frequency": "daily" },
-    { "name": "Gotlands Museum", "url": "https://www.facebook.com/gotlandsmuseum", "region": "visby", "frequency": "daily" },
-    { "name": "Fårösunds Fästning", "url": "https://www.facebook.com/farosundsfastning", "region": "norra", "frequency": "daily" },
-    { "name": "Rute Stenugnsbageri", "url": "https://www.facebook.com/rutestenugnsbageri", "region": "norra", "frequency": "twice_weekly" },
-    { "name": "Lärbro Sockenförening", "url": "https://www.facebook.com/larbrosocken", "region": "norra", "frequency": "twice_weekly" },
-    { "name": "Gotlandståget Dalhem", "url": "https://www.facebook.com/gotlandstaget", "region": "mellersta", "frequency": "twice_weekly" },
-    { "name": "Stelor", "url": "https://www.facebook.com/hotellstelor", "region": "sodra", "frequency": "twice_weekly" },
-    { "name": "När och Närkar", "url": "https://www.facebook.com/narocharkar", "region": "sodra", "frequency": "twice_weekly" }
+    { "name": "Wisby Strand", "url": "https://www.facebook.com/wisbystrand", "region": "visby", "frequency": "twice_weekly", "lat": 57.6417, "lng": 18.2886 },
+    { "name": "Donners Event", "url": "https://www.facebook.com/donnersevent", "region": "visby", "frequency": "twice_weekly", "lat": 57.6396, "lng": 18.2916 },
+    { "name": "Visby Börs", "url": "https://www.facebook.com/visbybors", "region": "visby", "frequency": "twice_weekly", "lat": 57.6401, "lng": 18.2919 },
+    { "name": "Munkkällaren Visby", "url": "https://www.facebook.com/munkkallaren", "region": "visby", "frequency": "twice_weekly", "lat": 57.6388, "lng": 18.2943 },
+    { "name": "Nunnan Visby", "url": "https://www.facebook.com/nunnanvisby", "region": "visby", "frequency": "twice_weekly", "lat": 57.6404, "lng": 18.2956 },
+    { "name": "Östercentrum Visby", "url": "https://www.facebook.com/ostercentrum", "region": "visby", "frequency": "twice_weekly", "lat": 57.6358, "lng": 18.3039 },
+    { "name": "Stora Coop Visby", "url": "https://www.facebook.com/storacoopvisby", "region": "visby", "frequency": "twice_weekly", "lat": 57.6288, "lng": 18.3168 },
+    { "name": "Maxi ICA Stormarknad Visby", "url": "https://www.facebook.com/maxivisby", "region": "visby", "frequency": "twice_weekly", "lat": 57.6249, "lng": 18.3194 },
+    { "name": "Wessman & Pettersson Bokhandel", "url": "https://www.facebook.com/wessmanochpettersson", "region": "visby", "frequency": "weekly", "lat": 57.6392, "lng": 18.2952 },
+    { "name": "Visby IBK", "url": "https://www.facebook.com/visbyibk", "region": "visby", "frequency": "twice_weekly", "lat": 57.6256, "lng": 18.3182 },
+    { "name": "Visby Roma Hockey", "url": "https://www.facebook.com/visbyroma", "region": "visby", "frequency": "twice_weekly", "lat": 57.6238, "lng": 18.3155 },
+    { "name": "Gotlands Museum", "url": "https://www.facebook.com/gotlandsmuseum", "region": "visby", "frequency": "weekly", "lat": 57.6414, "lng": 18.2923 },
+    { "name": "Fårösunds Fästning", "url": "https://www.facebook.com/farosundsfastning", "region": "norra", "frequency": "weekly", "lat": 57.8617, "lng": 19.0558 },
+    { "name": "Rute Stenugnsbageri", "url": "https://www.facebook.com/rutestenugnsbageri", "region": "norra", "frequency": "weekly", "lat": 57.8264, "lng": 18.9218 },
+    { "name": "Lärbro Sockenförening", "url": "https://www.facebook.com/larbrosocken", "region": "norra", "frequency": "weekly", "lat": 57.7885, "lng": 18.7915 },
+    { "name": "Gotlandståget Dalhem", "url": "https://www.facebook.com/gotlandstaget", "region": "mellersta", "frequency": "weekly", "lat": 57.5519, "lng": 18.5342 },
+    { "name": "Hamnkrogen Klintehamn", "url": "https://www.facebook.com/hamnkrogenklintehamn", "region": "mellersta", "frequency": "weekly", "lat": 57.3886, "lng": 18.1945 },
+    { "name": "Stelor", "url": "https://www.facebook.com/hotellstelor", "region": "sodra", "frequency": "weekly", "lat": 57.3385, "lng": 18.1631 },
+    { "name": "När och Närkar", "url": "https://www.facebook.com/narocharkar", "region": "sodra", "frequency": "weekly", "lat": 57.2345, "lng": 18.6251 },
+    { "name": "Burgsviks Krog", "url": "https://www.facebook.com/burgsvikskrog", "region": "sodra", "frequency": "weekly", "lat": 57.0338, "lng": 18.2662 }
   ],
   "instagram_profiles": [
-    { "username": "visbybors", "region": "visby", "frequency": "daily" },
-    { "username": "jodabarochkok", "region": "visby", "frequency": "daily" },
-    { "username": "surflogiet", "region": "mellersta", "frequency": "twice_weekly" },
-    { "username": "brunadorren", "region": "sodra", "frequency": "twice_weekly" }
+    { "username": "visbybors", "name": "Visby Börs", "region": "visby", "frequency": "twice_weekly", "lat": 57.6401, "lng": 18.2919 },
+    { "username": "jodabarochkok", "name": "Joda Bar & Kök", "region": "visby", "frequency": "twice_weekly", "lat": 57.6384, "lng": 18.2889 },
+    { "username": "bolagetvisby", "name": "Bolaget Visby", "region": "visby", "frequency": "twice_weekly", "lat": 57.6403, "lng": 18.2959 },
+    { "username": "surflogiet", "name": "Surflogiet Tofta", "region": "mellersta", "frequency": "weekly", "lat": 57.5142, "lng": 18.1361 },
+    { "username": "brunadorren", "name": "Bruna Dörren Ljugarn", "region": "sodra", "frequency": "weekly", "lat": 57.3258, "lng": 18.7072 }
   ]
 }
