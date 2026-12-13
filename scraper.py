@@ -9,10 +9,9 @@ from google import genai
 from google.genai import types
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
-SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SUPABASE_KEY") or os.environ.get("SUPABASE_ANON_KEY", "")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 APIFY_TOKEN = os.environ.get("APIFY_TOKEN", "")
-
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 
