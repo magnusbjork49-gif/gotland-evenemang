@@ -1,38 +1,44 @@
 {
   "open_calendars": [
     {
-      "name": "Svenska kyrkan – Visby stift",
-      "url": "https://www.svenskakyrkan.se/visbystift/kalender",
-      "region": "visby",
-      "type": "church"
-    },
-    {
       "name": "Norra Gotlands pastorat",
       "url": "https://www.svenskakyrkan.se/norragotland/kalender",
       "region": "norra",
       "type": "church"
     },
     {
+      "name": "Visby domkyrkoförsamling",
+      "url": "https://www.svenskakyrkan.se/visby",
+      "region": "visby",
+      "type": "church"
+    },
+    {
       "name": "Romaklosters pastorat",
-      "url": "https://www.svenskakyrkan.se/romakloster/kalender",
+      "url": "https://www.svenskakyrkan.se/romakloster",
       "region": "mellersta",
       "type": "church"
     },
     {
       "name": "Klinte pastorat",
-      "url": "https://www.svenskakyrkan.se/klinte/kalender",
+      "url": "https://www.svenskakyrkan.se/klinte",
       "region": "mellersta",
       "type": "church"
     },
     {
       "name": "Sudrets pastorat",
-      "url": "https://www.svenskakyrkan.se/sudret/kalender",
+      "url": "https://www.svenskakyrkan.se/sudret",
       "region": "sodra",
       "type": "church"
     },
     {
       "name": "Gotland.com Evenemang",
       "url": "https://gotland.com/besoka-uppleva/alla-evenemang/",
+      "region": "visby",
+      "type": "calendar"
+    },
+    {
+      "name": "Gotlands Museum Program",
+      "url": "https://www.gotlandsmuseum.se/kalendarium/",
       "region": "visby",
       "type": "calendar"
     }
