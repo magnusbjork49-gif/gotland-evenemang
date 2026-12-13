@@ -2,10 +2,18 @@
 <html lang="sv">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#164863" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Gotlandskollen" />
   <title>Vad händer på Gotland? – Hela öns evenemang på ett ställe</title>
 
-  <!-- Google Fonts: Inter & Plus Jakarta Sans för skandinavisk typografi -->
+  <!-- PWA Manifest & Ikon -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23164863'/%3E%3Ccircle cx='50' cy='50' r='22' fill='%23F59E0B'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -42,32 +50,34 @@
     };
   </script>
 
-  <!-- Leaflet.js CSS & JS för interaktiv Gotlandskarta -->
+  <!-- Leaflet.js + MarkerCluster för snygg gruppering på kartan -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
 
-  <!-- Supabase JS SDK v2 via CDN -->
+  <!-- Supabase JS SDK v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
     body {
       background-color: #FAF9F6;
       color: #1E293B;
+      padding-bottom: env(safe-area-inset-bottom);
     }
     .font-display {
       font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     }
-    /* Anpassning av Leaflet-popup för att matcha skandinavisk design */
     .leaflet-popup-content-wrapper {
-      border-radius: 0.75rem;
-      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12);
+      border-radius: 0.85rem;
+      box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.16);
       border: 1px solid #E5E1D8;
     }
     .leaflet-popup-content {
       margin: 12px 14px;
       font-family: 'Inter', sans-serif;
     }
-    /* Dölj scrollbar på horisontella filterpiller på mobil */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -75,52 +85,67 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    /* Anpassade kluster-cirklar på kartan */
+    .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large {
+      background-color: rgba(22, 72, 99, 0.22);
+    }
+    .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div {
+      background-color: #164863;
+      color: #ffffff;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-baltic-600 selection:text-white">
+<body class="min-h-screen flex flex-col antialiased selection:bg-baltic-600 selection:text-white pb-20 sm:pb-0">
 
   <!-- Toppbar / Header -->
-  <header class="bg-white/90 backdrop-blur-md border-b border-limestone-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  <header class="bg-white/95 backdrop-blur-md border-b border-limestone-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex items-center justify-between gap-3">
         <!-- Logotyp & Titel -->
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-baltic-700 text-white flex items-center justify-center shadow-sm shrink-0">
-            <!-- Rauk / Sol / Ö-ikon i SVG -->
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-baltic-600 to-baltic-800 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-6 h-6 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
             </svg>
           </div>
-          <div>
-            <h1 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+          <div class="min-w-0">
+            <h1 class="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 truncate">
               Vad händer på Gotland?
             </h1>
-            <p class="text-xs sm:text-sm text-slate-500">
-              Automatiskt samlade evenemang från hela ön – från Fårö till Hoburgen
+            <p class="text-xs text-slate-500 hidden sm:block">
+              Hela öns evenemang på ett ställe – från Fårö till Hoburgen
             </p>
           </div>
         </div>
 
-        <!-- Databasstatusbadge & Vy-växlare -->
-        <div class="flex items-center justify-between sm:justify-end gap-3">
-          <div id="db-status-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-limestone-100 text-slate-600 border border-limestone-200">
+        <!-- Höger sida: Statusbadge, Installera-knapp & Desktop-navigering -->
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div id="db-status-badge" class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-limestone-100 text-slate-600 border border-limestone-200">
             <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-            <span>Ansluter till databas...</span>
+            <span>Ansluter...</span>
           </div>
 
-          <!-- Växla mellan Lista och Karta -->
-          <div class="inline-flex rounded-xl bg-limestone-100 p-1 border border-limestone-200" role="group" aria-label="Välj vy">
+          <!-- Installera app-knapp (visas när webbläsaren stödjer PWA-installation eller på iOS) -->
+          <button id="install-app-btn" type="button" onclick="promptInstallApp()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition">
+            <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <span>Skaffa appen</span>
+          </button>
+
+          <!-- Desktop-växlare: Lista / Karta / Sparade -->
+          <div class="hidden sm:inline-flex rounded-xl bg-limestone-100 p-1 border border-limestone-200" role="group" aria-label="Välj vy">
             <button id="btn-view-list" type="button" onclick="setView('list')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-baltic-700 shadow-sm transition">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
               Lista
             </button>
             <button id="btn-view-map" type="button" onclick="setView('map')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-              </svg>
               Karta
+            </button>
+            <button id="btn-view-saved" type="button" onclick="setView('saved')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition">
+              <span>Sparade</span>
+              <span id="saved-count-desktop" class="px-1.5 py-0.5 text-[11px] rounded-full bg-baltic-700 text-white hidden">0</span>
             </button>
           </div>
         </div>
@@ -129,25 +154,51 @@
   </header>
 
   <!-- Huvudinnehåll -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- Snabbkategorier (Horisontell skrollbar rad med ikoner) -->
+    <nav aria-label="Snabbkategorier" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+      <button type="button" data-cat="all" onclick="setCategoryQuick('all')" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-baltic-700 text-white shadow-xs transition">
+        <span>✨ Alla</span>
+      </button>
+      <button type="button" data-cat="Musik & Scen" onclick="setCategoryQuick('Musik & Scen')" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-slate-700 border border-limestone-200 hover:border-baltic-600 transition">
+        <span>🎵 Musik & Scen</span>
+      </button>
+      <button type="button" data-cat="Marknad & Loppis" onclick="setCategoryQuick('Marknad & Loppis')" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-slate-700 border border-limestone-200 hover:border-baltic-600 transition">
+        <span>🛍️ Marknad & Loppis</span>
+      </button>
+      <button type="button" data-cat="Sport & Motion" onclick="setCategoryQuick('Sport & Motion')" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-slate-700 border border-limestone-200 hover:border-baltic-600 transition">
+        <span>⚽ Sport & Motion</span>
+      </button>
+      <button type="button" data-cat="Mat & Dryck" onclick="setCategoryQuick('Mat & Dryck')" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-slate-700 border border-limestone-200 hover:border-baltic-600 transition">
+        <span>🍽️ Mat & Dryck</span>
+      </button>
+      <button type="button" data-cat="Familj & Barn" onclick="setCategoryQuick('Familj & Barn')" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-slate-700 border border-limestone-200 hover:border-baltic-600 transition">
+        <span>🧸 Familj & Barn</span>
+      </button>
+      <button type="button" data-cat="Kultur & Utställning" onclick="setCategoryQuick('Kultur & Utställning')" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-slate-700 border border-limestone-200 hover:border-baltic-600 transition">
+        <span>🎨 Kultur</span>
+      </button>
+      <button type="button" data-cat="Kyrka & Tradition" onclick="setCategoryQuick('Kyrka & Tradition')" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-slate-700 border border-limestone-200 hover:border-baltic-600 transition">
+        <span>⛪ Kyrka & Tradition</span>
+      </button>
+    </nav>
 
     <!-- Filterpanel -->
-    <section class="bg-white rounded-2xl border border-limestone-200 shadow-sm p-4 sm:p-6 space-y-5" aria-label="Filtrera evenemang">
-
-      <!-- Rad 1: Fritextsökning + Datumknappar -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-        <!-- Sökfält -->
+    <section class="bg-white rounded-2xl border border-limestone-200 shadow-sm p-4 sm:p-5 space-y-4" aria-label="Filtrera evenemang">
+      <!-- Rad 1: Sökfält + Datumknappar -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-center">
         <div class="lg:col-span-5 relative">
           <label for="search-input" class="sr-only">Sök evenemang, plats eller arrangör</label>
           <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
             </svg>
           </div>
           <input
             id="search-input"
             type="text"
-            placeholder="Sök konsert, loppis, socken, kyrka..."
+            placeholder="Sök konsert, Tofta, loppis, kyrka..."
             class="w-full pl-10 pr-9 py-2.5 rounded-xl border border-limestone-300 bg-limestone-50/60 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-baltic-600 focus:bg-white transition"
           />
           <button id="clear-search-btn" type="button" onclick="clearSearch()" class="hidden absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600" aria-label="Rensa sökning">
@@ -157,132 +208,114 @@
           </button>
         </div>
 
-        <!-- Datumfilter (Piller + eget datumintervall) -->
         <div class="lg:col-span-7 flex flex-wrap items-center gap-2">
           <div id="date-presets" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-            <button type="button" data-date="all" onclick="setDatePreset('all')" class="date-pill px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-baltic-700 text-white transition">Alla datum</button>
-            <button type="button" data-date="today" onclick="setDatePreset('today')" class="date-pill px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-limestone-100 text-slate-700 hover:bg-limestone-200 transition">Idag</button>
-            <button type="button" data-date="tomorrow" onclick="setDatePreset('tomorrow')" class="date-pill px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-limestone-100 text-slate-700 hover:bg-limestone-200 transition">Imorgon</button>
-            <button type="button" data-date="weekend" onclick="setDatePreset('weekend')" class="date-pill px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-limestone-100 text-slate-700 hover:bg-limestone-200 transition">I helgen</button>
-            <button type="button" data-date="week" onclick="setDatePreset('week')" class="date-pill px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-limestone-100 text-slate-700 hover:bg-limestone-200 transition">Kommande 7 dagar</button>
+            <button type="button" data-date="all" onclick="setDatePreset('all')" class="date-pill shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-baltic-700 text-white transition">Alla datum</button>
+            <button type="button" data-date="today" onclick="setDatePreset('today')" class="date-pill shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-limestone-100 text-slate-700 hover:bg-limestone-200 transition">Idag</button>
+            <button type="button" data-date="tomorrow" onclick="setDatePreset('tomorrow')" class="date-pill shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-limestone-100 text-slate-700 hover:bg-limestone-200 transition">Imorgon</button>
+            <button type="button" data-date="weekend" onclick="setDatePreset('weekend')" class="date-pill shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-limestone-100 text-slate-700 hover:bg-limestone-200 transition">I helgen</button>
+            <button type="button" data-date="week" onclick="setDatePreset('week')" class="date-pill shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-limestone-100 text-slate-700 hover:bg-limestone-200 transition">7 dagar</button>
           </div>
 
-          <!-- Eget datumintervall -->
-          <div class="flex items-center gap-1.5 text-xs text-slate-500 ml-auto">
-            <input id="date-from" type="date" aria-label="Från datum" class="px-2.5 py-1.5 rounded-xl border border-limestone-300 bg-limestone-50 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-baltic-600" />
-            <span>–</span>
-            <input id="date-to" type="date" aria-label="Till datum" class="px-2.5 py-1.5 rounded-xl border border-limestone-300 bg-limestone-50 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-baltic-600" />
-          </div>
+          <button type="button" onclick="toggleAdvancedFilters()" class="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-limestone-300 bg-limestone-50 hover:bg-limestone-100 text-xs font-semibold text-slate-700 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+            <span id="adv-filter-label">Fler filter</span>
+          </button>
         </div>
       </div>
 
-      <!-- Rad 2: 4 Dropdown-filter (Geografi, Kategori, Pris, Vem följer med?) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 border-t border-limestone-100">
-        <!-- Geografi -->
-        <div>
-          <label for="filter-region" class="block text-xs font-semibold text-slate-600 mb-1">Var på ön?</label>
-          <select id="filter-region" class="w-full px-3 py-2 rounded-xl border border-limestone-300 bg-limestone-50/60 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-baltic-600 focus:bg-white">
-            <option value="all">Hela Gotland</option>
-            <option value="visby">Visby</option>
-            <option value="norra">Norra Gotland</option>
-            <option value="mellersta">Mellersta Gotland</option>
-            <option value="sodra">Södra Gotland</option>
-          </select>
+      <!-- Utfällbara filter (öppna på desktop, ihopfällbara på mobil för renare skärm) -->
+      <div id="advanced-filters" class="hidden sm:block space-y-4 pt-3 border-t border-limestone-100">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label for="filter-region" class="block text-xs font-semibold text-slate-600 mb-1">Var på ön?</label>
+            <select id="filter-region" class="w-full px-3 py-2 rounded-xl border border-limestone-300 bg-limestone-50/60 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-baltic-600 focus:bg-white">
+              <option value="all">Hela Gotland</option>
+              <option value="visby">Visby</option>
+              <option value="norra">Norra Gotland</option>
+              <option value="mellersta">Mellersta Gotland</option>
+              <option value="sodra">Södra Gotland</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filter-price" class="block text-xs font-semibold text-slate-600 mb-1">Prisnivå</label>
+            <select id="filter-price" class="w-full px-3 py-2 rounded-xl border border-limestone-300 bg-limestone-50/60 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-baltic-600 focus:bg-white">
+              <option value="all">Alla priser</option>
+              <option value="free">Endast gratis (0 kr)</option>
+              <option value="under200">Under 200 kr</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filter-audience" class="block text-xs font-semibold text-slate-600 mb-1">Vem följer med?</label>
+            <select id="filter-audience" class="w-full px-3 py-2 rounded-xl border border-limestone-300 bg-limestone-50/60 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-baltic-600 focus:bg-white">
+              <option value="all">Alla målgrupper</option>
+              <option value="barn_0_5">Småbarn (0–5 år)</option>
+              <option value="barn_6_12">Barn (6–12 år)</option>
+              <option value="ungdom">Ungdom</option>
+              <option value="vuxna">Vuxna</option>
+              <option value="senior">Senior</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Eget datumintervall</label>
+            <div class="flex items-center gap-1.5">
+              <input id="date-from" type="date" aria-label="Från datum" class="w-full px-2 py-1.5 rounded-xl border border-limestone-300 bg-limestone-50 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-baltic-600" />
+              <span class="text-slate-400">–</span>
+              <input id="date-to" type="date" aria-label="Till datum" class="w-full px-2 py-1.5 rounded-xl border border-limestone-300 bg-limestone-50 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-baltic-600" />
+            </div>
+          </div>
         </div>
 
-        <!-- Kategori -->
-        <div>
-          <label for="filter-category" class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
-          <select id="filter-category" class="w-full px-3 py-2 rounded-xl border border-limestone-300 bg-limestone-50/60 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-baltic-600 focus:bg-white">
-            <option value="all">Alla kategorier</option>
-            <option value="Musik & Scen">Musik & Scen</option>
-            <option value="Marknad & Loppis">Marknad & Loppis</option>
-            <option value="Sport & Motion">Sport & Motion</option>
-            <option value="Kultur & Utställning">Kultur & Utställning</option>
-            <option value="Mat & Dryck">Mat & Dryck</option>
-            <option value="Familj & Barn">Familj & Barn</option>
-            <option value="Kyrka & Tradition">Kyrka & Tradition</option>
-          </select>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 hover:bg-limestone-100 cursor-pointer text-xs font-medium text-slate-700 select-none transition">
+              <input id="toggle-live" type="checkbox" class="rounded text-baltic-600 focus:ring-baltic-600" />
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+              <span>Pågår just nu</span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 hover:bg-limestone-100 cursor-pointer text-xs font-medium text-slate-700 select-none transition">
+              <input id="toggle-indoor" type="checkbox" class="rounded text-baltic-600 focus:ring-baltic-600" />
+              <span>Endast inomhus</span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 hover:bg-limestone-100 cursor-pointer text-xs font-medium text-slate-700 select-none transition">
+              <input id="toggle-noprebook" type="checkbox" class="rounded text-baltic-600 focus:ring-baltic-600" />
+              <span>Ingen förbokning</span>
+            </label>
+          </div>
+
+          <button id="reset-filters-btn" type="button" onclick="resetAllFilters()" class="text-xs font-semibold text-baltic-700 hover:text-baltic-800 underline underline-offset-2 hidden">
+            Rensa alla filter
+          </button>
         </div>
-
-        <!-- Pris -->
-        <div>
-          <label for="filter-price" class="block text-xs font-semibold text-slate-600 mb-1">Prisnivå</label>
-          <select id="filter-price" class="w-full px-3 py-2 rounded-xl border border-limestone-300 bg-limestone-50/60 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-baltic-600 focus:bg-white">
-            <option value="all">Alla priser</option>
-            <option value="free">Endast gratis (0 kr)</option>
-            <option value="under200">Under 200 kr</option>
-          </select>
-        </div>
-
-        <!-- Vem följer med? -->
-        <div>
-          <label for="filter-audience" class="block text-xs font-semibold text-slate-600 mb-1">Vem följer med?</label>
-          <select id="filter-audience" class="w-full px-3 py-2 rounded-xl border border-limestone-300 bg-limestone-50/60 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-baltic-600 focus:bg-white">
-            <option value="all">Alla målgrupper</option>
-            <option value="barn_0_5">Småbarn (0–5 år)</option>
-            <option value="barn_6_12">Barn (6–12 år)</option>
-            <option value="ungdom">Ungdom</option>
-            <option value="vuxna">Vuxna</option>
-            <option value="senior">Senior</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Rad 3: Snabbfilter (Kryssbara chips) + Återställ -->
-      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-semibold text-slate-500 mr-1">Snabbfilter:</span>
-
-          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 hover:bg-limestone-100 cursor-pointer text-xs font-medium text-slate-700 select-none transition">
-            <input id="toggle-live" type="checkbox" class="rounded text-baltic-600 focus:ring-baltic-600" />
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-            <span>Pågår just nu</span>
-          </label>
-
-          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 hover:bg-limestone-100 cursor-pointer text-xs font-medium text-slate-700 select-none transition">
-            <input id="toggle-indoor" type="checkbox" class="rounded text-baltic-600 focus:ring-baltic-600" />
-            <span>Endast inomhus</span>
-          </label>
-
-          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 hover:bg-limestone-100 cursor-pointer text-xs font-medium text-slate-700 select-none transition">
-            <input id="toggle-noprebook" type="checkbox" class="rounded text-baltic-600 focus:ring-baltic-600" />
-            <span>Ingen förbokning krävs</span>
-          </label>
-        </div>
-
-        <button id="reset-filters-btn" type="button" onclick="resetAllFilters()" class="text-xs font-semibold text-baltic-700 hover:text-baltic-800 underline underline-offset-2 hidden">
-          Rensa alla filter
-        </button>
       </div>
     </section>
 
     <!-- Resultaträknare -->
     <div class="flex items-center justify-between px-1">
-      <p id="results-count" class="text-sm font-medium text-slate-600">
+      <p id="results-count" class="text-sm font-semibold text-slate-700">
         Laddar evenemang...
       </p>
-      <p class="text-xs text-slate-400 hidden sm:block">
+      <p class="text-xs text-slate-400">
         Uppdateras automatiskt varje natt kl. 04:00
       </p>
     </div>
 
-    <!-- LISTVY -->
+    <!-- LISTVY & SPARADE-VY -->
     <section id="list-view" aria-label="Evenemangslista">
-      <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        <!-- Evenemangskort renderas här via JS -->
-      </div>
+      <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
 
       <!-- Tomt resultat -->
       <div id="empty-state" class="hidden bg-white rounded-2xl border border-limestone-200 p-10 text-center max-w-lg mx-auto my-8">
-        <div class="w-12 h-12 rounded-2xl bg-limestone-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-        </div>
-        <h2 class="font-display text-lg font-bold text-slate-900">Inga evenemang matchade dina filter</h2>
-        <p class="text-sm text-slate-500 mt-1">Prova att välja ett bredare datumintervall eller återställ dina filter för att se allt som händer på ön.</p>
-        <button type="button" onclick="resetAllFilters()" class="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-baltic-700 text-white text-sm font-semibold hover:bg-baltic-800 transition">
+        <h2 id="empty-title" class="font-display text-lg font-bold text-slate-900">Inga evenemang matchade dina filter</h2>
+        <p id="empty-desc" class="text-sm text-slate-500 mt-1">Prova att välja ett bredare datumintervall eller återställ dina filter.</p>
+        <button type="button" onclick="resetAllFilters(); setView('list');" class="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-baltic-700 text-white text-sm font-semibold hover:bg-baltic-800 transition">
           Visa alla evenemang
         </button>
       </div>
@@ -291,26 +324,64 @@
     <!-- KARTVY -->
     <section id="map-view" class="hidden" aria-label="Karta över Gotland">
       <div class="bg-white rounded-2xl border border-limestone-200 shadow-sm overflow-hidden">
-        <div id="gotland-map" class="w-full h-[540px] sm:h-[620px] z-10"></div>
+        <div id="gotland-map" class="w-full h-[520px] sm:h-[640px] z-10"></div>
       </div>
     </section>
 
   </main>
 
+  <!-- Fast App-meny längst ner på mobil -->
+  <nav aria-label="Mobilmeny" class="sm:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-limestone-200 z-40 flex items-center justify-around py-2 px-2">
+    <button id="mob-nav-list" type="button" onclick="setView('list')" class="flex flex-col items-center gap-0.5 text-baltic-700 font-semibold text-[11px] px-4 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+      <span>Utforska</span>
+    </button>
+
+    <button id="mob-nav-map" type="button" onclick="setView('map')" class="flex flex-col items-center gap-0.5 text-slate-500 font-medium text-[11px] px-4 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+      </svg>
+      <span>Karta</span>
+    </button>
+
+    <button id="mob-nav-saved" type="button" onclick="setView('saved')" class="relative flex flex-col items-center gap-0.5 text-slate-500 font-medium text-[11px] px-4 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+      </svg>
+      <span>Sparade</span>
+      <span id="saved-count-mobile" class="hidden absolute top-0.5 right-2.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+    </button>
+  </nav>
+
   <!-- Sidfot -->
-  <footer class="bg-white border-t border-limestone-200 mt-12">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-      <div>
-        <strong class="text-slate-700 font-semibold">Vad händer på Gotland?</strong> – En helautomatisk evenemangsguide för hela ön.
-      </div>
-      <div>
-        Källor: Svenska kyrkan, lokala sockenföreningar, scener och öppna kalendrar. AI-sammanfattningar genereras automatiskt.
-      </div>
+  <footer class="bg-white border-t border-limestone-200 mt-12 hidden sm:block">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex items-center justify-between gap-4 text-xs text-slate-500">
+      <div><strong class="text-slate-700 font-semibold">Vad händer på Gotland?</strong> – En helautomatisk evenemangsguide för hela ön.</div>
+      <div>Källor: Svenska kyrkan, lokala sockenföreningar, scener och öppna kalendrar.</div>
     </div>
   </footer>
 
-  <!-- Toast-meddelande (ersätter alert) -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+  <!-- Modal för installationsguide (iPhone / Android) -->
+  <div id="install-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-limestone-200">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-lg font-bold text-slate-900">Installera som app på mobilen</h3>
+        <button type="button" onclick="closeInstallModal()" class="text-slate-400 hover:text-slate-700 p-1">✕</button>
+      </div>
+      <div class="space-y-3 text-sm text-slate-600">
+        <p><strong>iPhone (Safari):</strong> Tryck på delningsikonen <span class="inline-block px-1.5 py-0.5 bg-slate-100 rounded font-semibold">⎋</span> längst ner och välj <strong>"Lägg till på hemskärmen"</strong>.</p>
+        <p><strong>Android (Chrome):</strong> Tryck på menyikonen <span class="inline-block px-1.5 py-0.5 bg-slate-100 rounded font-semibold">⋮</span> uppe till höger och välj <strong>"Installera app"</strong> eller <strong>"Lägg till på startskärmen"</strong>.</p>
+      </div>
+      <button type="button" onclick="closeInstallModal()" class="w-full py-2.5 rounded-xl bg-baltic-700 text-white text-sm font-semibold hover:bg-baltic-800 transition">
+        Uppfattat!
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast-meddelande -->
+  <div id="toast" class="fixed bottom-20 sm:bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
     <div class="bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5">
       <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
@@ -321,7 +392,7 @@
 
   <script>
     // =========================================================================
-    // 1. KONFIGURATION & SUPABASE-KLIENT
+    // 1. SUPABASE & PWA-INITIERING
     // =========================================================================
     const SUPABASE_URL = 'https://anmxdixwdmqbujrmmeba.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_uhJ7CQK4M_0_Gpxd-e6CUQ_OgAD7Ust';
@@ -332,195 +403,47 @@
         supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       }
     } catch (err) {
-      console.error('Kunde inte initiera Supabase-klient:', err);
+      console.error('Supabase init error:', err);
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    function promptInstallApp() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.finally(() => {
+          deferredInstallPrompt = null;
+        });
+      } else {
+        document.getElementById('install-modal').classList.remove('hidden');
+      }
+    }
+
+    function closeInstallModal() {
+      document.getElementById('install-modal').classList.add('hidden');
     }
 
     // =========================================================================
-    // 2. EXEMPELDATA (FALLBACK NÄR DATABASEN ÄR TOM ELLER OFFLINE)
-    // =========================================================================
-    const FALLBACK_EVENTS = [
-      {
-        id: 'demo-1',
-        title: 'Luciakonsert i Visby Domkyrka',
-        category: 'Kyrka & Tradition',
-        region: 'visby',
-        location_name: 'Visby S:ta Maria domkyrka',
-        lat: 57.6419,
-        lng: 18.2974,
-        start_time: '2026-12-13T18:00:00+01:00',
-        end_time: '2026-12-13T19:30:00+01:00',
-        price_adult: 0,
-        price_child: 0,
-        free_under_age: 0,
-        target_ages: ['alla_aldrar', 'barn_6_12', 'vuxna', 'senior'],
-        is_indoor: true,
-        prebooking_required: false,
-        ai_summary: 'Stämningsfullt luciatåg med domkyrkans barn- och ungdomskörer under valven. Insläpp 30 minuter före start, fri entré med frivillig kollekt.',
-        source_type: 'church',
-        source_name: 'Svenska kyrkan – Visby stift',
-        source_url: 'https://www.svenskakyrkan.se/visbystift/kalender'
-      },
-      {
-        id: 'demo-2',
-        title: 'Julmarknad på Stora Torget & Donners plats',
-        category: 'Marknad & Loppis',
-        region: 'visby',
-        location_name: 'Stora Torget, Visby',
-        lat: 57.6403,
-        lng: 18.2961,
-        start_time: '2026-12-13T10:00:00+01:00',
-        end_time: '2026-12-13T16:00:00+01:00',
-        price_adult: 0,
-        price_child: 0,
-        free_under_age: 0,
-        target_ages: ['alla_aldrar', 'barn_0_5', 'barn_6_12', 'vuxna', 'senior'],
-        is_indoor: false,
-        prebooking_required: false,
-        ai_summary: 'Gotländska mathantverkare, lammskinn, saffranspannkaka och brända mandlar mitt i världsarvet. Ponnyridning för barnen mellan kl. 11 och 14.',
-        source_type: 'calendar',
-        source_name: 'Gotland.com Evenemang',
-        source_url: 'https://gotland.com/besoka-uppleva/alla-evenemang/'
-      },
-      {
-        id: 'demo-3',
-        title: 'Tomtetåg med ånglok på Gotlandståget',
-        category: 'Familj & Barn',
-        region: 'mellersta',
-        location_name: 'Hesselby station, Dalhem',
-        lat: 57.5519,
-        lng: 18.5342,
-        start_time: '2026-12-14T11:00:00+01:00',
-        end_time: '2026-12-14T15:00:00+01:00',
-        price_adult: 140,
-        price_child: 70,
-        free_under_age: 4,
-        target_ages: ['alla_aldrar', 'barn_0_5', 'barn_6_12', 'senior'],
-        is_indoor: false,
-        prebooking_required: false,
-        ai_summary: 'Åk veteranångtåg genom den gotländska vinterskogen till Tule station där tomten delar ut klappar. Varm glögg och pepparkakor i järnvägskaféet.',
-        source_type: 'facebook',
-        source_name: 'Gotlandståget Dalhem',
-        source_url: 'https://www.facebook.com/gotlandstaget'
-      },
-      {
-        id: 'demo-4',
-        title: 'Vinterkonsert & Surdegsglögg på Rute Stenugnsbageri',
-        category: 'Mat & Dryck',
-        region: 'norra',
-        location_name: 'Rute Stenugnsbageri, Lärbro',
-        lat: 57.8264,
-        lng: 18.9218,
-        start_time: '2026-12-15T17:30:00+01:00',
-        end_time: '2026-12-15T20:30:00+01:00',
-        price_adult: 180,
-        price_child: 90,
-        free_under_age: 7,
-        target_ages: ['alla_aldrar', 'vuxna', 'senior'],
-        is_indoor: true,
-        prebooking_required: true,
-        ai_summary: 'Akustisk viskväll vid den vedeldade ugnen med nybakade lussekatter och kryddig äppelglögg. Begränsat antal platser – förbokning krävs via mejl.',
-        source_type: 'facebook',
-        source_name: 'Rute Stenugnsbageri',
-        source_url: 'https://www.facebook.com/rutestenugnsbageri'
-      },
-      {
-        id: 'demo-5',
-        title: 'Julstök och hantverk i Närs bygdegård',
-        category: 'Marknad & Loppis',
-        region: 'sodra',
-        location_name: 'Närs bygdegård, När',
-        lat: 57.2345,
-        lng: 18.6251,
-        start_time: '2026-12-16T13:00:00+01:00',
-        end_time: '2026-12-16T17:00:00+01:00',
-        price_adult: 0,
-        price_child: 0,
-        free_under_age: 0,
-        target_ages: ['alla_aldrar', 'barn_6_12', 'vuxna', 'senior'],
-        is_indoor: true,
-        prebooking_required: false,
-        ai_summary: 'Sockenföreningen bjuder in till lokal julmarknad med stickat, kransbindning och lotteri. Kaffeservering med hembakat hela eftermiddagen.',
-        source_type: 'facebook',
-        source_name: 'När och Närkar',
-        source_url: 'https://www.facebook.com/narocharkar'
-      },
-      {
-        id: 'demo-6',
-        title: 'Visby IBK – Hemmamatch i Svenska Superligan',
-        category: 'Sport & Motion',
-        region: 'visby',
-        location_name: 'ICA Maxi Arena, Visby',
-        lat: 57.6256,
-        lng: 18.3182,
-        start_time: '2026-12-17T19:00:00+01:00',
-        end_time: '2026-12-17T21:15:00+01:00',
-        price_adult: 160,
-        price_child: 80,
-        free_under_age: 6,
-        target_ages: ['alla_aldrar', 'barn_6_12', 'ungdom', 'vuxna', 'senior'],
-        is_indoor: true,
-        prebooking_required: false,
-        ai_summary: 'Toppmöte i innebandy inför hemmapubliken i Visby. Biljetter köps i entrén eller digitalt inför matchstart.',
-        source_type: 'facebook',
-        source_name: 'Visby IBK',
-        source_url: 'https://www.facebook.com/visbyibk'
-      },
-      {
-        id: 'demo-7',
-        title: 'Vintervandring och fågelskådning vid Hoburgen',
-        category: 'Kultur & Utställning',
-        region: 'sodra',
-        location_name: 'Hoburgens parkering, Sundre',
-        lat: 56.9214,
-        lng: 18.1512,
-        start_time: '2026-12-19T10:30:00+01:00',
-        end_time: '2026-12-19T12:30:00+01:00',
-        price_adult: 50,
-        price_child: 0,
-        free_under_age: 18,
-        target_ages: ['ungdom', 'vuxna', 'senior'],
-        is_indoor: false,
-        prebooking_required: false,
-        ai_summary: 'Guidad naturvandring längs klintkusten på Storsudret med spaning efter övervintrande havsfåglar. Ta med kikare och varm dryck.',
-        source_type: 'calendar',
-        source_name: 'Sudrets pastorat & hembygd',
-        source_url: 'https://www.svenskakyrkan.se/sudret/kalender'
-      },
-      {
-        id: 'demo-8',
-        title: 'Julkonsert med Fårösunds kammarkör',
-        category: 'Musik & Scen',
-        region: 'norra',
-        location_name: 'Fårösunds Fästning',
-        lat: 57.8617,
-        lng: 19.0558,
-        start_time: '2026-12-20T18:30:00+01:00',
-        end_time: '2026-12-20T20:00:00+01:00',
-        price_adult: 220,
-        price_child: 100,
-        free_under_age: 10,
-        target_ages: ['vuxna', 'senior', 'ungdom'],
-        is_indoor: true,
-        prebooking_required: true,
-        ai_summary: 'Klassiska och gotländska julsånger i den historiska matsalen vid sundet. Välkomstglögg ingår i biljettpriset.',
-        source_type: 'facebook',
-        source_name: 'Fårösunds Fästning',
-        source_url: 'https://www.facebook.com/farosundsfastning'
-      }
-    ];
-
-    // =========================================================================
-    // 3. APPLIKATIONENS TILLSTÅND (STATE)
+    // 2. TILLSTÅND & FAVORITER (LOCALSTORAGE)
     // =========================================================================
     let allEvents = [];
     let filteredEvents = [];
-    let currentView = 'list'; // 'list' eller 'map'
+    let currentView = 'list'; // 'list', 'map', 'saved'
     let mapInstance = null;
     let markersLayer = null;
+    let savedIds = new Set(JSON.parse(localStorage.getItem('gotland_saved_events') || '[]'));
 
     const filterState = {
       search: '',
-      datePreset: 'all', // 'all', 'today', 'tomorrow', 'weekend', 'week', 'custom'
+      datePreset: 'all',
       dateFrom: '',
       dateTo: '',
       region: 'all',
@@ -532,7 +455,6 @@
       onlyNoPrebook: false
     };
 
-    // Hjälptabeller för svenska etiketter & färger
     const REGION_LABELS = {
       visby: 'Visby',
       norra: 'Norra Gotland',
@@ -541,27 +463,21 @@
     };
 
     const CATEGORY_STYLES = {
-      'Musik & Scen': 'bg-indigo-50 text-indigo-700 border-indigo-200',
-      'Marknad & Loppis': 'bg-amber-50 text-amber-800 border-amber-200',
-      'Sport & Motion': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      'Kultur & Utställning': 'bg-purple-50 text-purple-700 border-purple-200',
-      'Mat & Dryck': 'bg-rose-50 text-rose-700 border-rose-200',
-      'Familj & Barn': 'bg-sky-50 text-sky-700 border-sky-200',
-      'Kyrka & Tradition': 'bg-stone-100 text-stone-700 border-stone-300'
+      'Musik & Scen': { badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', pin: '#4F46E5' },
+      'Marknad & Loppis': { badge: 'bg-amber-50 text-amber-800 border-amber-200', pin: '#D97706' },
+      'Sport & Motion': { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', pin: '#059669' },
+      'Kultur & Utställning': { badge: 'bg-purple-50 text-purple-700 border-purple-200', pin: '#7C3AED' },
+      'Mat & Dryck': { badge: 'bg-rose-50 text-rose-700 border-rose-200', pin: '#E11D48' },
+      'Familj & Barn': { badge: 'bg-sky-50 text-sky-700 border-sky-200', pin: '#0284C7' },
+      'Kyrka & Tradition': { badge: 'bg-stone-100 text-stone-700 border-stone-300', pin: '#57534E' }
     };
 
     // =========================================================================
-    // 4. HÄMTA DATA FRÅN SUPABASE (MED AUTOMATISK FALLBACK)
+    // 3. HÄMTA DATA FRÅN SUPABASE
     // =========================================================================
     async function loadEvents() {
       const badgeEl = document.getElementById('db-status-badge');
-
       try {
-        if (!supabaseClient) {
-          throw new Error('Ingen Supabase-klient tillgänglig');
-        }
-
-        // Hämta från start av dagens datum (så även evenemang som startade tidigare idag kommer med)
         const startOfToday = new Date();
         startOfToday.setHours(0, 0, 0, 0);
 
@@ -572,43 +488,85 @@
           .order('start_time', { ascending: true });
 
         if (error) throw error;
-
-        if (data && data.length > 0) {
-          allEvents = data;
-          badgeEl.innerHTML = `
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span class="text-emerald-800">Live från databasen (${data.length} st)</span>
-          `;
-          badgeEl.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
-        } else {
-          // Databasen är tom (t.ex. före första nattkörningen) -> använd exempeldata
-          allEvents = FALLBACK_EVENTS;
-          badgeEl.innerHTML = `
-            <span class="w-2 h-2 rounded-full bg-baltic-600"></span>
-            <span>Visar exempeldata – redo för live-synk från Supabase</span>
-          `;
-          badgeEl.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-limestone-100 text-slate-700 border border-limestone-200';
-        }
+        allEvents = data || [];
+        badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-emerald-800">Live (${allEvents.length} st)</span>`;
+        badgeEl.className = 'hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
       } catch (err) {
-        console.warn('Föll tillbaka på exempeldata:', err.message);
-        allEvents = FALLBACK_EVENTS;
-        badgeEl.innerHTML = `
-          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-          <span>Visar exempeldata – redo för live-synk från Supabase</span>
-        `;
+        console.warn('Kunde inte hämta live-data:', err.message);
+        badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Offline-läge</span>`;
       }
-
+      updateSavedCounters();
       applyFilters();
     }
 
     // =========================================================================
-    // 5. DATUM- OCH TIDSHJÄLPARE
+    // 4. FAVORITER & DELNING
+    // =========================================================================
+    function toggleSaveEvent(eventId) {
+      const idStr = String(eventId);
+      if (savedIds.has(idStr)) {
+        savedIds.delete(idStr);
+        showToast('Borttagen från sparade');
+      } else {
+        savedIds.add(idStr);
+        showToast('Sparad under dina favoriter ❤️');
+      }
+      localStorage.setItem('gotland_saved_events', JSON.stringify([...savedIds]));
+      updateSavedCounters();
+      renderEventsList();
+    }
+
+    function updateSavedCounters() {
+      const count = savedIds.size;
+      const deskBadge = document.getElementById('saved-count-desktop');
+      const mobBadge = document.getElementById('saved-count-mobile');
+      if (count > 0) {
+        deskBadge.textContent = count;
+        deskBadge.classList.remove('hidden');
+        mobBadge.textContent = count;
+        mobBadge.classList.remove('hidden');
+      } else {
+        deskBadge.classList.add('hidden');
+        mobBadge.classList.add('hidden');
+      }
+    }
+
+    async function shareEvent(eventId) {
+      const ev = allEvents.find(item => String(item.id) === String(eventId));
+      if (!ev) return;
+      const shareText = `${ev.title} – ${formatSwedishDateTime(ev.start_time, ev.end_time)} (${ev.location_name})`;
+      const shareUrl = ev.source_url || window.location.href;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: ev.title, text: shareText, url: shareUrl });
+          return;
+        } catch (_) {}
+      }
+      try {
+        await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+        showToast('Länk och info kopierat!');
+      } catch (_) {
+        showToast('Kunde inte kopiera länk');
+      }
+    }
+
+    // =========================================================================
+    // 5. DATUM- & PRISHJÄLPARE
     // =========================================================================
     function isHappeningNow(ev) {
       const now = new Date();
       const start = new Date(ev.start_time);
       const end = ev.end_time ? new Date(ev.end_time) : new Date(start.getTime() + 2 * 60 * 60 * 1000);
       return now >= start && now <= end;
+    }
+
+    function getDateBadgeParts(startIso) {
+      const d = new Date(startIso);
+      const weekday = d.toLocaleDateString('sv-SE', { weekday: 'short' }).replace('.', '').toUpperCase();
+      const day = d.getDate();
+      const month = d.toLocaleDateString('sv-SE', { month: 'short' }).replace('.', '').toUpperCase();
+      return { weekday, day, month };
     }
 
     function formatSwedishDateTime(startIso, endIso) {
@@ -623,17 +581,10 @@
         d1.getDate() === d2.getDate();
 
       let dayLabel = '';
-      if (isSameDay(start, now)) {
-        dayLabel = 'Idag';
-      } else if (isSameDay(start, tomorrow)) {
-        dayLabel = 'Imorgon';
-      } else {
-        dayLabel = start.toLocaleDateString('sv-SE', {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short'
-        });
-        // Stor bokstav i början
+      if (isSameDay(start, now)) dayLabel = 'Idag';
+      else if (isSameDay(start, tomorrow)) dayLabel = 'Imorgon';
+      else {
+        dayLabel = start.toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' });
         dayLabel = dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1);
       }
 
@@ -651,16 +602,9 @@
         return { label: 'Gratis', sublabel: '', isFree: true };
       }
       let sub = '';
-      if (ev.price_child > 0) {
-        sub = `Barn ${ev.price_child} kr`;
-      } else if (ev.free_under_age > 0) {
-        sub = `Gratis under ${ev.free_under_age} år`;
-      }
-      return {
-        label: `${ev.price_adult} kr`,
-        sublabel: sub,
-        isFree: false
-      };
+      if (ev.price_child > 0) sub = `Barn ${ev.price_child} kr`;
+      else if (ev.free_under_age > 0) sub = `Gratis <${ev.free_under_age} år`;
+      return { label: `${ev.price_adult} kr`, sublabel: sub, isFree: false };
     }
 
     // =========================================================================
@@ -673,13 +617,11 @@
       tomorrowStart.setDate(todayStart.getDate() + 1);
       const dayAfterTomorrowStart = new Date(todayStart);
       dayAfterTomorrowStart.setDate(todayStart.getDate() + 2);
-
       const next7DaysEnd = new Date(todayStart);
       next7DaysEnd.setDate(todayStart.getDate() + 7);
       next7DaysEnd.setHours(23, 59, 59, 999);
 
-      // Beräkna kommande helg (fredag kl 15 till söndag kl 23:59)
-      const dayOfWeek = now.getDay(); // 0 = sön, 5 = fre, 6 = lör
+      const dayOfWeek = now.getDay();
       const daysUntilFriday = dayOfWeek === 0 ? -2 : 5 - dayOfWeek;
       const weekendStart = new Date(todayStart);
       weekendStart.setDate(todayStart.getDate() + daysUntilFriday);
@@ -688,61 +630,35 @@
       weekendEnd.setHours(23, 59, 59, 999);
 
       filteredEvents = allEvents.filter(ev => {
+        if (currentView === 'saved' && !savedIds.has(String(ev.id))) return false;
+
         const evStart = new Date(ev.start_time);
 
-        // 1. Fritextsökning
         if (filterState.search) {
           const q = filterState.search.toLowerCase();
           const haystack = `${ev.title} ${ev.location_name} ${ev.ai_summary} ${ev.source_name} ${ev.category}`.toLowerCase();
           if (!haystack.includes(q)) return false;
         }
 
-        // 2. Datumfilter
-        if (filterState.datePreset === 'today') {
-          if (evStart < todayStart || evStart >= tomorrowStart) return false;
-        } else if (filterState.datePreset === 'tomorrow') {
-          if (evStart < tomorrowStart || evStart >= dayAfterTomorrowStart) return false;
-        } else if (filterState.datePreset === 'weekend') {
-          if (evStart < weekendStart || evStart > weekendEnd) return false;
-        } else if (filterState.datePreset === 'week') {
-          if (evStart < todayStart || evStart > next7DaysEnd) return false;
-        } else if (filterState.datePreset === 'custom') {
-          if (filterState.dateFrom) {
-            const fromD = new Date(filterState.dateFrom + 'T00:00:00');
-            if (evStart < fromD) return false;
-          }
-          if (filterState.dateTo) {
-            const toD = new Date(filterState.dateTo + 'T23:59:59');
-            if (evStart > toD) return false;
-          }
+        if (filterState.datePreset === 'today' && (evStart < todayStart || evStart >= tomorrowStart)) return false;
+        if (filterState.datePreset === 'tomorrow' && (evStart < tomorrowStart || evStart >= dayAfterTomorrowStart)) return false;
+        if (filterState.datePreset === 'weekend' && (evStart < weekendStart || evStart > weekendEnd)) return false;
+        if (filterState.datePreset === 'week' && (evStart < todayStart || evStart > next7DaysEnd)) return false;
+        if (filterState.datePreset === 'custom') {
+          if (filterState.dateFrom && evStart < new Date(filterState.dateFrom + 'T00:00:00')) return false;
+          if (filterState.dateTo && evStart > new Date(filterState.dateTo + 'T23:59:59')) return false;
         }
 
-        // 3. Region
-        if (filterState.region !== 'all' && ev.region !== filterState.region) {
-          return false;
-        }
+        if (filterState.region !== 'all' && ev.region !== filterState.region) return false;
+        if (filterState.category !== 'all' && ev.category !== filterState.category) return false;
+        if (filterState.price === 'free' && ev.price_adult > 0) return false;
+        if (filterState.price === 'under200' && ev.price_adult >= 200) return false;
 
-        // 4. Kategori
-        if (filterState.category !== 'all' && ev.category !== filterState.category) {
-          return false;
-        }
-
-        // 5. Pris
-        if (filterState.price === 'free' && ev.price_adult > 0) {
-          return false;
-        }
-        if (filterState.price === 'under200' && ev.price_adult >= 200) {
-          return false;
-        }
-
-        // 6. Vem följer med? (Målgrupp)
         if (filterState.audience !== 'all') {
           const ages = Array.isArray(ev.target_ages) ? ev.target_ages : ['alla_aldrar'];
-          const matchesTarget = ages.includes(filterState.audience) || ages.includes('alla_aldrar');
-          if (!matchesTarget) return false;
+          if (!ages.includes(filterState.audience) && !ages.includes('alla_aldrar')) return false;
         }
 
-        // 7. Snabbfilter
         if (filterState.onlyLive && !isHappeningNow(ev)) return false;
         if (filterState.onlyIndoor && !ev.is_indoor) return false;
         if (filterState.onlyNoPrebook && ev.prebooking_required) return false;
@@ -752,9 +668,7 @@
 
       updateResetButtonVisibility();
       renderEventsList();
-      if (currentView === 'map') {
-        updateMapMarkers();
-      }
+      if (currentView === 'map') updateMapMarkers();
     }
 
     function updateResetButtonVisibility() {
@@ -769,26 +683,32 @@
         filterState.onlyIndoor ||
         filterState.onlyNoPrebook;
 
-      const btn = document.getElementById('reset-filters-btn');
-      if (isFiltered) {
-        btn.classList.remove('hidden');
-      } else {
-        btn.classList.add('hidden');
-      }
+      document.getElementById('reset-filters-btn').classList.toggle('hidden', !isFiltered);
     }
 
     // =========================================================================
-    // 7. RENDERING AV LISTVY
+    // 7. RENDERING AV EVENEMANGSKORT
     // =========================================================================
     function renderEventsList() {
       const grid = document.getElementById('events-grid');
       const emptyState = document.getElementById('empty-state');
       const countEl = document.getElementById('results-count');
 
-      countEl.textContent = `Visar ${filteredEvents.length} ${filteredEvents.length === 1 ? 'evenemang' : 'evenemang'}`;
+      if (currentView === 'saved') {
+        countEl.textContent = `Dina sparade favoriter (${filteredEvents.length} st)`;
+      } else {
+        countEl.textContent = `Visar ${filteredEvents.length} evenemang`;
+      }
 
       if (filteredEvents.length === 0) {
         grid.innerHTML = '';
+        if (currentView === 'saved') {
+          document.getElementById('empty-title').textContent = 'Inga sparade evenemang ännu';
+          document.getElementById('empty-desc').textContent = 'Tryck på hjärtat på ett evenemang för att spara det i din personliga helglista.';
+        } else {
+          document.getElementById('empty-title').textContent = 'Inga evenemang matchade dina filter';
+          document.getElementById('empty-desc').textContent = 'Prova att välja ett bredare datumintervall eller återställ dina filter.';
+        }
         emptyState.classList.remove('hidden');
         return;
       }
@@ -797,40 +717,55 @@
 
       grid.innerHTML = filteredEvents.map(ev => {
         const live = isHappeningNow(ev);
+        const isSaved = savedIds.has(String(ev.id));
         const priceInfo = formatPrice(ev);
-        const catStyle = CATEGORY_STYLES[ev.category] || 'bg-slate-100 text-slate-700 border-slate-200';
+        const catObj = CATEGORY_STYLES[ev.category] || { badge: 'bg-slate-100 text-slate-700 border-slate-200' };
         const regionLabel = REGION_LABELS[ev.region] || ev.region;
         const dateTimeStr = formatSwedishDateTime(ev.start_time, ev.end_time);
+        const dateParts = getDateBadgeParts(ev.start_time);
 
         return `
-          <article class="bg-white rounded-2xl border ${live ? 'border-emerald-400 ring-1 ring-emerald-400/40' : 'border-limestone-200'} shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden">
+          <article class="bg-white rounded-2xl border ${live ? 'border-emerald-400 ring-1 ring-emerald-400/40' : 'border-limestone-200'} shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden">
             <div class="p-5 space-y-3.5">
-              <!-- Toppbadges: Kategori, Region & Live -->
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${catStyle}">
-                  ${escapeHtml(ev.category)}
-                </span>
+              <!-- Topprad: Datumbricka + Kategori/Region + Favoritknapp -->
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <!-- Kalenderblad -->
+                  <div class="w-12 h-13 rounded-xl bg-limestone-100 border border-limestone-200 flex flex-col items-center justify-center py-1 shrink-0">
+                    <span class="text-[10px] font-bold tracking-wider text-baltic-700">${dateParts.weekday}</span>
+                    <span class="font-display text-lg font-extrabold text-slate-900 leading-none my-0.5">${dateParts.day}</span>
+                    <span class="text-[10px] font-semibold text-slate-500">${dateParts.month}</span>
+                  </div>
 
-                <div class="flex items-center gap-1.5">
-                  ${live ? `
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                      Pågår nu
-                    </span>
-                  ` : ''}
-                  <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-limestone-100 text-slate-700">
-                    ${escapeHtml(regionLabel)}
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${catObj.badge}">
+                        ${escapeHtml(ev.category)}
+                      </span>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-limestone-100 text-slate-700">
+                        ${escapeHtml(regionLabel)}
+                      </span>
+                    </div>
+                    <p class="text-xs font-semibold text-baltic-700">${escapeHtml(dateTimeStr)}</p>
+                  </div>
+                </div>
+
+                <!-- Hjärtmarkering -->
+                <button type="button" onclick="toggleSaveEvent('${escapeHtml(ev.id)}')" aria-label="Spara favorit" class="p-2 rounded-xl border ${isSaved ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-limestone-50 border-limestone-200 text-slate-400 hover:text-rose-500'} transition shrink-0">
+                  <svg class="w-4 h-4" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                  </svg>
+                </button>
+              </div>
+
+              ${live ? `
+                <div>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                    Pågår just nu
                   </span>
                 </div>
-              </div>
-
-              <!-- Datum & Tid -->
-              <div class="flex items-center gap-1.5 text-xs font-semibold text-baltic-700">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>${escapeHtml(dateTimeStr)}</span>
-              </div>
+              ` : ''}
 
               <!-- Titel -->
               <h2 class="font-display text-lg font-bold text-slate-900 leading-snug">
@@ -838,8 +773,8 @@
               </h2>
 
               <!-- Plats -->
-              <div class="flex items-start gap-1.5 text-xs text-slate-600">
-                <svg class="w-4 h-4 text-slate-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <div class="flex items-start gap-1.5 text-xs font-medium text-slate-600">
+                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
@@ -847,20 +782,18 @@
               </div>
 
               <!-- AI-sammanfattning -->
-              <p class="text-sm text-slate-600 leading-relaxed">
+              <p class="text-sm text-slate-600 leading-relaxed line-clamp-3">
                 ${escapeHtml(ev.ai_summary)}
               </p>
 
-              <!-- Egenskaps-taggar (Pris, Inne/Ute, Förbokning) -->
-              <div class="flex flex-wrap items-center gap-2 pt-1">
+              <!-- Egenskaper -->
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
                 <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold ${priceInfo.isFree ? 'bg-sage-600/10 text-sage-700' : 'bg-slate-100 text-slate-800'}">
                   ${escapeHtml(priceInfo.label)}${priceInfo.sublabel ? ` (${escapeHtml(priceInfo.sublabel)})` : ''}
                 </span>
-
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-limestone-50 text-slate-600 border border-limestone-200">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-limestone-50 text-slate-600 border border-limestone-200">
                   ${ev.is_indoor ? '🏠 Inomhus' : '🌲 Utomhus'}
                 </span>
-
                 ${ev.prebooking_required ? `
                   <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
                     Förbokning krävs
@@ -869,21 +802,29 @@
               </div>
             </div>
 
-            <!-- Kortets sidfot: Källa & Spara i kalender (.ics) -->
-            <div class="px-5 py-3.5 bg-limestone-50/80 border-t border-limestone-100 flex items-center justify-between gap-2">
-              <a href="${escapeHtml(ev.source_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-baltic-700 hover:text-baltic-800 truncate max-w-[55%]" title="Öppna originalkälla: ${escapeHtml(ev.source_name)}">
-                <span class="truncate">Källa: ${escapeHtml(ev.source_name)}</span>
+            <!-- Sidfot: Källa, Dela & Kalender -->
+            <div class="px-4 py-3 bg-limestone-50/90 border-t border-limestone-100 flex items-center justify-between gap-2">
+              <a href="${escapeHtml(ev.source_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-baltic-700 hover:text-baltic-800 truncate max-w-[48%]">
+                <span class="truncate">${escapeHtml(ev.source_name)}</span>
                 <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                 </svg>
               </a>
 
-              <button type="button" onclick="downloadICS('${escapeHtml(ev.id)}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-limestone-100 text-slate-700 border border-limestone-300 text-xs font-semibold shadow-2xs transition shrink-0">
-                <svg class="w-3.5 h-3.5 text-baltic-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                Spara (.ics)
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="shareEvent('${escapeHtml(ev.id)}')" title="Dela evenemang" class="p-1.5 rounded-lg bg-white hover:bg-limestone-100 text-slate-600 border border-limestone-300 transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                  </svg>
+                </button>
+
+                <button type="button" onclick="downloadICS('${escapeHtml(ev.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-limestone-100 text-slate-700 border border-limestone-300 text-xs font-semibold transition">
+                  <svg class="w-3.5 h-3.5 text-baltic-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span>Kalender</span>
+                </button>
+              </div>
             </div>
           </article>
         `;
@@ -891,34 +832,41 @@
     }
 
     // =========================================================================
-    // 8. INTERAKTIV KARTVY (LEAFLET.JS)
+    // 8. KARTA MED KLUSTER & FÄRGKODADE NÅLAR
     // =========================================================================
     function initMap() {
       if (mapInstance) return;
-      // Centrera över Gotland
       mapInstance = L.map('gotland-map').setView([57.50, 18.55], 9);
-
       L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
         attribution: '&copy; OpenStreetMap &copy; CARTO',
         maxZoom: 18
       }).addTo(mapInstance);
+      markersLayer = L.markerClusterGroup({ maxClusterRadius: 40 }).addTo(mapInstance);
+    }
 
-      markersLayer = L.layerGroup().addTo(mapInstance);
+    function createColoredPin(hexColor) {
+      return L.divIcon({
+        className: 'custom-pin',
+        html: `<div style="background:${hexColor};width:24px;height:24px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2.5px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,0.28);"></div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 24],
+        popupAnchor: [0, -22]
+      });
     }
 
     function updateMapMarkers() {
       initMap();
       markersLayer.clearLayers();
-
       const bounds = [];
 
       filteredEvents.forEach(ev => {
         if (!ev.lat || !ev.lng) return;
         const priceInfo = formatPrice(ev);
         const dateTimeStr = formatSwedishDateTime(ev.start_time, ev.end_time);
+        const catObj = CATEGORY_STYLES[ev.category] || { pin: '#164863' };
 
-        const marker = L.marker([ev.lat, ev.lng]);
-        const popupHtml = `
+        const marker = L.marker([ev.lat, ev.lng], { icon: createColoredPin(catObj.pin) });
+        marker.bindPopup(`
           <div class="space-y-1.5 max-w-[230px]">
             <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-sky-50 text-sky-800">${escapeHtml(ev.category)}</span>
             <h3 class="font-bold text-sm text-slate-900 leading-snug">${escapeHtml(ev.title)}</h3>
@@ -930,8 +878,7 @@
               <button type="button" onclick="downloadICS('${escapeHtml(ev.id)}')" class="text-xs font-medium text-slate-600 hover:text-slate-900">+ Kalender</button>
             </div>
           </div>
-        `;
-        marker.bindPopup(popupHtml);
+        `);
         markersLayer.addLayer(marker);
         bounds.push([ev.lat, ev.lng]);
       });
@@ -945,79 +892,55 @@
       currentView = view;
       const listSection = document.getElementById('list-view');
       const mapSection = document.getElementById('map-view');
-      const btnList = document.getElementById('btn-view-list');
-      const btnMap = document.getElementById('btn-view-map');
 
-      if (view === 'list') {
-        listSection.classList.remove('hidden');
-        mapSection.classList.add('hidden');
-        btnList.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-baltic-700 shadow-sm transition';
-        btnMap.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition';
-      } else {
+      ['list', 'map', 'saved'].forEach(v => {
+        const dBtn = document.getElementById(`btn-view-${v}`);
+        const mBtn = document.getElementById(`mob-nav-${v}`);
+        if (dBtn) {
+          dBtn.className = v === view
+            ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-baltic-700 shadow-sm transition'
+            : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition';
+        }
+        if (mBtn) {
+          mBtn.className = v === view
+            ? 'relative flex flex-col items-center gap-0.5 text-baltic-700 font-semibold text-[11px] px-4 py-1'
+            : 'relative flex flex-col items-center gap-0.5 text-slate-500 font-medium text-[11px] px-4 py-1';
+        }
+      });
+
+      if (view === 'map') {
         listSection.classList.add('hidden');
         mapSection.classList.remove('hidden');
-        btnMap.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-baltic-700 shadow-sm transition';
-        btnList.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition';
         updateMapMarkers();
         setTimeout(() => mapInstance && mapInstance.invalidateSize(), 100);
+      } else {
+        mapSection.classList.add('hidden');
+        listSection.classList.remove('hidden');
+        applyFilters();
       }
     }
 
     // =========================================================================
-    // 9. KALENDEREXPORT (.ICS)
+    // 9. FILTER- OCH KALENDERHJÄLPARE
     // =========================================================================
-    function downloadICS(eventId) {
-      const ev = allEvents.find(item => String(item.id) === String(eventId));
-      if (!ev) return;
-
-      const formatICSDate = (isoStr) => {
-        const d = new Date(isoStr);
-        return d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-      };
-
-      const startStr = formatICSDate(ev.start_time);
-      const endDate = ev.end_time
-        ? new Date(ev.end_time)
-        : new Date(new Date(ev.start_time).getTime() + 2 * 60 * 60 * 1000);
-      const endStr = formatICSDate(endDate.toISOString());
-
-      const cleanText = (txt) => (txt || '').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
-
-      const icsContent = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//Vad hander pa Gotland//SE',
-        'CALSCALE:GREGORIAN',
-        'BEGIN:VEVENT',
-        `UID:${ev.id}@vadhanderpagotland.se`,
-        `DTSTAMP:${formatICSDate(new Date().toISOString())}`,
-        `DTSTART:${startStr}`,
-        `DTEND:${endStr}`,
-        `SUMMARY:${cleanText(ev.title)}`,
-        `LOCATION:${cleanText(ev.location_name)}`,
-        `DESCRIPTION:${cleanText(ev.ai_summary)}\\n\\nKälla: ${ev.source_url}`,
-        `URL:${ev.source_url}`,
-        'END:VEVENT',
-        'END:VCALENDAR'
-      ].join('\r\n');
-
-      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const safeFilename = ev.title.toLowerCase().replace(/[^a-z0-9åäö]+/gi, '-').replace(/^-|-$/g, '');
-      a.href = url;
-      a.download = `${safeFilename || 'evenemang-gotland'}.ics`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      showToast(`Kalenderfil sparad för "${ev.title}"`);
+    function setCategoryQuick(cat) {
+      filterState.category = cat;
+      document.querySelectorAll('.cat-chip').forEach(btn => {
+        btn.className = btn.dataset.cat === cat
+          ? 'cat-chip shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-baltic-700 text-white shadow-xs transition'
+          : 'cat-chip shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-slate-700 border border-limestone-200 hover:border-baltic-600 transition';
+      });
+      applyFilters();
     }
 
-    // =========================================================================
-    // 10. EVENT-LYSSNARE FÖR FILTER & HJÄLPFUNKTIONER
-    // =========================================================================
+    function toggleAdvancedFilters() {
+      const panel = document.getElementById('advanced-filters');
+      const label = document.getElementById('adv-filter-label');
+      const isHidden = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !isHidden);
+      label.textContent = isHidden ? 'Dölj filter' : 'Fler filter';
+    }
+
     function setDatePreset(preset) {
       filterState.datePreset = preset;
       if (preset !== 'custom') {
@@ -1026,21 +949,16 @@
         document.getElementById('date-from').value = '';
         document.getElementById('date-to').value = '';
       }
-
       document.querySelectorAll('.date-pill').forEach(btn => {
-        if (btn.dataset.date === preset) {
-          btn.className = 'date-pill px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-baltic-700 text-white transition';
-        } else {
-          btn.className = 'date-pill px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-limestone-100 text-slate-700 hover:bg-limestone-200 transition';
-        }
+        btn.className = btn.dataset.date === preset
+          ? 'date-pill shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-baltic-700 text-white transition'
+          : 'date-pill shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-limestone-100 text-slate-700 hover:bg-limestone-200 transition';
       });
-
       applyFilters();
     }
 
     function clearSearch() {
-      const input = document.getElementById('search-input');
-      input.value = '';
+      document.getElementById('search-input').value = '';
       filterState.search = '';
       document.getElementById('clear-search-btn').classList.add('hidden');
       applyFilters();
@@ -1049,8 +967,8 @@
     function resetAllFilters() {
       clearSearch();
       setDatePreset('all');
+      setCategoryQuick('all');
       filterState.region = 'all';
-      filterState.category = 'all';
       filterState.price = 'all';
       filterState.audience = 'all';
       filterState.onlyLive = false;
@@ -1058,96 +976,73 @@
       filterState.onlyNoPrebook = false;
 
       document.getElementById('filter-region').value = 'all';
-      document.getElementById('filter-category').value = 'all';
       document.getElementById('filter-price').value = 'all';
       document.getElementById('filter-audience').value = 'all';
       document.getElementById('toggle-live').checked = false;
       document.getElementById('toggle-indoor').checked = false;
       document.getElementById('toggle-noprebook').checked = false;
-
       applyFilters();
+    }
+
+    function downloadICS(eventId) {
+      const ev = allEvents.find(item => String(item.id) === String(eventId));
+      if (!ev) return;
+      const formatICSDate = (isoStr) => new Date(isoStr).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const startStr = formatICSDate(ev.start_time);
+      const endDate = ev.end_time ? new Date(ev.end_time) : new Date(new Date(ev.start_time).getTime() + 2 * 60 * 60 * 1000);
+      const endStr = formatICSDate(endDate.toISOString());
+      const cleanText = (txt) => (txt || '').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+
+      const icsContent = [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vad hander pa Gotland//SE', 'BEGIN:VEVENT',
+        `UID:${ev.id}@vadhanderpagotland.se`,
+        `DTSTAMP:${formatICSDate(new Date().toISOString())}`,
+        `DTSTART:${startStr}`, `DTEND:${endStr}`,
+        `SUMMARY:${cleanText(ev.title)}`,
+        `LOCATION:${cleanText(ev.location_name)}`,
+        `DESCRIPTION:${cleanText(ev.ai_summary)}\\n\\nKälla: ${ev.source_url}`,
+        `URL:${ev.source_url}`,
+        'END:VEVENT', 'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${ev.title.toLowerCase().replace(/[^a-z0-9åäö]+/gi, '-') || 'evenemang'}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Kalenderfil sparad för "${ev.title}"`);
     }
 
     function showToast(msg) {
       const toast = document.getElementById('toast');
       document.getElementById('toast-message').textContent = msg;
-      toast.classList.remove('translate-y-20', 'opacity-0');
-      setTimeout(() => {
-        toast.classList.add('translate-y-20', 'opacity-0');
-      }, 3000);
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      setTimeout(() => toast.classList.add('translate-y-24', 'opacity-0'), 2800);
     }
 
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
     }
 
-    // Koppla formulärfält vid sidladdning
     window.addEventListener('DOMContentLoaded', () => {
-      const searchInput = document.getElementById('search-input');
-      const clearBtn = document.getElementById('clear-search-btn');
-
-      searchInput.addEventListener('input', (e) => {
+      document.getElementById('search-input').addEventListener('input', (e) => {
         filterState.search = e.target.value.trim();
-        if (filterState.search) {
-          clearBtn.classList.remove('hidden');
-        } else {
-          clearBtn.classList.add('hidden');
-        }
+        document.getElementById('clear-search-btn').classList.toggle('hidden', !filterState.search);
         applyFilters();
       });
-
-      document.getElementById('date-from').addEventListener('change', (e) => {
-        filterState.dateFrom = e.target.value;
-        setDatePreset('custom');
-      });
-
-      document.getElementById('date-to').addEventListener('change', (e) => {
-        filterState.dateTo = e.target.value;
-        setDatePreset('custom');
-      });
-
-      document.getElementById('filter-region').addEventListener('change', (e) => {
-        filterState.region = e.target.value;
-        applyFilters();
-      });
-
-      document.getElementById('filter-category').addEventListener('change', (e) => {
-        filterState.category = e.target.value;
-        applyFilters();
-      });
-
-      document.getElementById('filter-price').addEventListener('change', (e) => {
-        filterState.price = e.target.value;
-        applyFilters();
-      });
-
-      document.getElementById('filter-audience').addEventListener('change', (e) => {
-        filterState.audience = e.target.value;
-        applyFilters();
-      });
-
-      document.getElementById('toggle-live').addEventListener('change', (e) => {
-        filterState.onlyLive = e.target.checked;
-        applyFilters();
-      });
-
-      document.getElementById('toggle-indoor').addEventListener('change', (e) => {
-        filterState.onlyIndoor = e.target.checked;
-        applyFilters();
-      });
-
-      document.getElementById('toggle-noprebook').addEventListener('change', (e) => {
-        filterState.onlyNoPrebook = e.target.checked;
-        applyFilters();
-      });
-
-      // Starta datahämtning
+      document.getElementById('date-from').addEventListener('change', (e) => { filterState.dateFrom = e.target.value; setDatePreset('custom'); });
+      document.getElementById('date-to').addEventListener('change', (e) => { filterState.dateTo = e.target.value; setDatePreset('custom'); });
+      document.getElementById('filter-region').addEventListener('change', (e) => { filterState.region = e.target.value; applyFilters(); });
+      document.getElementById('filter-price').addEventListener('change', (e) => { filterState.price = e.target.value; applyFilters(); });
+      document.getElementById('filter-audience').addEventListener('change', (e) => { filterState.audience = e.target.value; applyFilters(); });
+      document.getElementById('toggle-live').addEventListener('change', (e) => { filterState.onlyLive = e.target.checked; applyFilters(); });
+      document.getElementById('toggle-indoor').addEventListener('change', (e) => { filterState.onlyIndoor = e.target.checked; applyFilters(); });
+      document.getElementById('toggle-noprebook').addEventListener('change', (e) => { filterState.onlyNoPrebook = e.target.checked; applyFilters(); });
       loadEvents();
     });
   </script>
