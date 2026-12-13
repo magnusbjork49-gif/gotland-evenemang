@@ -154,4 +154,392 @@
             <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 cursor-pointer text-xs font-medium"><input id="toggle-indoor" type="checkbox" /><span>🏠 Endast inomhus</span></label>
             <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 cursor-pointer text-xs font-medium"><input id="toggle-noprebook" type="checkbox" /><span>Ingen förbokning</span></label>
           </div>
-          <button type
+          <button type="button" onclick="resetAllFilters()" class="text-xs font-semibold text-baltic-700 underline">Rensa alla filter</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="flex items-center justify-between px-1">
+      <p id="results-count" class="text-sm font-semibold text-slate-700">Laddar evenemang...</p>
+      <p class="text-xs text-slate-400">Uppdateras automatiskt varje natt kl. 04:00</p>
+    </div>
+
+    <section id="list-view">
+      <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      <div id="empty-state" class="hidden bg-white rounded-2xl border border-limestone-200 p-10 text-center max-w-lg mx-auto my-8">
+        <h2 class="font-display text-lg font-bold text-slate-900">Inga evenemang matchade dina filter</h2>
+        <p class="text-sm text-slate-500 mt-1">Prova att välja ett bredare datumintervall eller återställ dina filter.</p>
+        <button type="button" onclick="resetAllFilters(); setView('list');" class="mt-4 px-4 py-2 rounded-xl bg-baltic-700 text-white text-sm font-semibold">Visa alla evenemang</button>
+      </div>
+    </section>
+
+    <section id="map-view" class="hidden">
+      <div class="bg-white rounded-2xl border border-limestone-200 shadow-sm overflow-hidden">
+        <div id="gotland-map" class="w-full h-[520px] sm:h-[640px] z-10"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="sm:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-limestone-200 z-40 flex items-center justify-around py-2">
+    <button type="button" onclick="setView('list')" class="text-baltic-700 font-semibold text-[11px] px-4 py-1">📋 Utforska</button>
+    <button type="button" onclick="setView('map')" class="text-slate-500 font-medium text-[11px] px-4 py-1">🗺️ Karta</button>
+    <button type="button" onclick="setView('saved')" class="relative text-slate-500 font-medium text-[11px] px-4 py-1">
+      <span>❤️ Sparade</span>
+      <span id="saved-count-mobile" class="hidden absolute top-0 right-2 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+    </button>
+  </nav>
+
+  <div id="install-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between"><h3 class="font-display text-lg font-bold">Installera som app på mobilen</h3><button type="button" onclick="closeInstallModal()">✕</button></div>
+      <div class="space-y-3 text-sm text-slate-600">
+        <p><strong>iPhone (Safari):</strong> Tryck på delningsikonen <strong>⎋</strong> längst ner och välj <strong>"Lägg till på hemskärmen"</strong>.</p>
+        <p><strong>Android (Chrome):</strong> Tryck på menyikonen <strong>⋮</strong> uppe till höger och välj <strong>"Installera app"</strong>.</p>
+      </div>
+      <button type="button" onclick="closeInstallModal()" class="w-full py-2.5 rounded-xl bg-baltic-700 text-white text-sm font-semibold">Uppfattat!</button>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-20 sm:bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg"><span id="toast-message">Sparat!</span></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://anmxdixwdmqbujrmmeba.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_uhJ7CQK4M_0_Gpxd-e6CUQ_OgAD7Ust';
+    const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; });
+    function promptInstallApp() {
+      if (deferredInstallPrompt) { deferredInstallPrompt.prompt(); deferredInstallPrompt = null; }
+      else document.getElementById('install-modal').classList.remove('hidden');
+    }
+    function closeInstallModal() { document.getElementById('install-modal').classList.add('hidden'); }
+
+    let allEvents = [];
+    let filteredEvents = [];
+    let currentView = 'list';
+    let mapInstance = null;
+    let markersLayer = null;
+    let savedIds = new Set(JSON.parse(localStorage.getItem('gotland_saved_events') || '[]'));
+
+    const filterState = {
+      search: '', datePreset: 'all', dateFrom: '', dateTo: '',
+      region: 'all', category: 'all', price: 'all', audience: 'all',
+      onlyLive: false, onlyIndoor: false, onlyNoPrebook: false
+    };
+
+    const REGION_LABELS = {
+      visby: 'Visby', norra: 'Norra Gotland',
+      mellersta: 'Mellersta Gotland', sodra: 'Södra Gotland'
+    };
+
+    const CATEGORY_STYLES = {
+      'Musik & Scen': { badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', pin: '#4F46E5' },
+      'Marknad & Loppis': { badge: 'bg-amber-50 text-amber-800 border-amber-200', pin: '#D97706' },
+      'Sport & Motion': { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', pin: '#059669' },
+      'Kultur & Utställning': { badge: 'bg-purple-50 text-purple-700 border-purple-200', pin: '#7C3AED' },
+      'Mat & Dryck': { badge: 'bg-rose-50 text-rose-700 border-rose-200', pin: '#E11D48' },
+      'Familj & Barn': { badge: 'bg-sky-50 text-sky-700 border-sky-200', pin: '#0284C7' },
+      'Kyrka & Tradition': { badge: 'bg-stone-100 text-stone-700 border-stone-300', pin: '#57534E' }
+    };
+
+    async function loadEvents() {
+      const badgeEl = document.getElementById('db-status-badge');
+      try {
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        const { data, error } = await supabaseClient
+          .from('events')
+          .select('*')
+          .gte('start_time', startOfToday.toISOString())
+          .order('start_time', { ascending: true });
+        if (error) throw error;
+
+        const seen = new Set();
+        allEvents = (data || []).filter(ev => {
+          const key = `${String(ev.start_time).slice(0,10)}|${String(ev.title).toLowerCase().replace(/[^a-zåäö0-9]/g,'').slice(0,18)}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+
+        badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-emerald-800">Live (${allEvents.length} st)</span>`;
+        badgeEl.className = 'hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
+      } catch (err) {
+        badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Offline</span>`;
+      }
+      updateSavedCounters();
+      applyFilters();
+    }
+
+    function toggleSaveEvent(id) {
+      const s = String(id);
+      if (savedIds.has(s)) { savedIds.delete(s); showToast('Borttagen från sparade'); }
+      else { savedIds.add(s); showToast('Sparad under favoriter ❤️'); }
+      localStorage.setItem('gotland_saved_events', JSON.stringify([...savedIds]));
+      updateSavedCounters();
+      renderEventsList();
+    }
+
+    function updateSavedCounters() {
+      const c = savedIds.size;
+      ['saved-count-desktop', 'saved-count-mobile'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.textContent = c; el.classList.toggle('hidden', c === 0); }
+      });
+    }
+
+    async function shareEvent(id) {
+      const ev = allEvents.find(x => String(x.id) === String(id));
+      if (!ev) return;
+      const txt = `${ev.title} – ${formatSwedishDateTime(ev.start_time, ev.end_time)} (${ev.location_name})`;
+      if (navigator.share) {
+        try { await navigator.share({ title: ev.title, text: txt, url: ev.source_url || location.href }); return; } catch (_) {}
+      }
+      try { await navigator.clipboard.writeText(`${txt}\n${ev.source_url || location.href}`); showToast('Länk kopierad!'); } catch (_) {}
+    }
+
+    function isHappeningNow(ev) {
+      const now = new Date(), s = new Date(ev.start_time);
+      const e = ev.end_time ? new Date(ev.end_time) : new Date(s.getTime() + 7200000);
+      return now >= s && now <= e;
+    }
+
+    function getDateBadgeParts(iso) {
+      const d = new Date(iso);
+      return {
+        weekday: d.toLocaleDateString('sv-SE', { weekday: 'short' }).replace('.', '').toUpperCase(),
+        day: d.getDate(),
+        month: d.toLocaleDateString('sv-SE', { month: 'short' }).replace('.', '').toUpperCase()
+      };
+    }
+
+    function formatSwedishDateTime(sIso, eIso) {
+      const s = new Date(sIso), now = new Date(), tom = new Date(now);
+      tom.setDate(now.getDate() + 1);
+      const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+      let dLbl = same(s, now) ? 'Idag' : same(s, tom) ? 'Imorgon' : s.toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' });
+      dLbl = dLbl.charAt(0).toUpperCase() + dLbl.slice(1);
+      const sStr = s.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+      return eIso ? `${dLbl} · kl. ${sStr}–${new Date(eIso).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}` : `${dLbl} · kl. ${sStr}`;
+    }
+
+    function formatPrice(ev) {
+      if (!ev.price_adult || ev.price_adult === 0) return { label: 'Gratis', isFree: true };
+      return { label: `${ev.price_adult} kr`, isFree: false };
+    }
+
+    function applyFilters() {
+      const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const tom = new Date(today); tom.setDate(today.getDate() + 1);
+      const afterTom = new Date(today); afterTom.setDate(today.getDate() + 2);
+      const weekEnd = new Date(today); weekEnd.setDate(today.getDate() + 7); weekEnd.setHours(23, 59, 59, 999);
+      const dow = now.getDay(), fri = new Date(today); fri.setDate(today.getDate() + (dow === 0 ? -2 : 5 - dow));
+      const sun = new Date(fri); sun.setDate(fri.getDate() + 2); sun.setHours(23, 59, 59, 999);
+
+      filteredEvents = allEvents.filter(ev => {
+        if (currentView === 'saved' && !savedIds.has(String(ev.id))) return false;
+        const s = new Date(ev.start_time);
+        if (filterState.search && !`${ev.title} ${ev.location_name} ${ev.ai_summary} ${ev.source_name}`.toLowerCase().includes(filterState.search.toLowerCase())) return false;
+        if (filterState.datePreset === 'today' && (s < today || s >= tom)) return false;
+        if (filterState.datePreset === 'tomorrow' && (s < tom || s >= afterTom)) return false;
+        if (filterState.datePreset === 'weekend' && (s < fri || s > sun)) return false;
+        if (filterState.datePreset === 'week' && (s < today || s > weekEnd)) return false;
+        if (filterState.datePreset === 'custom') {
+          if (filterState.dateFrom && s < new Date(filterState.dateFrom + 'T00:00:00')) return false;
+          if (filterState.dateTo && s > new Date(filterState.dateTo + 'T23:59:59')) return false;
+        }
+        if (filterState.region !== 'all' && ev.region !== filterState.region) return false;
+        if (filterState.category !== 'all' && ev.category !== filterState.category) return false;
+        if (filterState.price === 'free' && ev.price_adult > 0) return false;
+        if (filterState.price === 'under200' && ev.price_adult >= 200) return false;
+        if (filterState.audience !== 'all') {
+          const ages = Array.isArray(ev.target_ages) ? ev.target_ages : ['alla_aldrar'];
+          if (!ages.includes(filterState.audience) && !ages.includes('alla_aldrar')) return false;
+        }
+        if (filterState.onlyLive && !isHappeningNow(ev)) return false;
+        if (filterState.onlyIndoor && !ev.is_indoor) return false;
+        if (filterState.onlyNoPrebook && ev.prebooking_required) return false;
+        return true;
+      });
+      renderEventsList();
+      if (currentView === 'map') updateMapMarkers();
+    }
+
+    function renderEventsList() {
+      const grid = document.getElementById('events-grid'), empty = document.getElementById('empty-state');
+      document.getElementById('results-count').textContent = currentView === 'saved'
+        ? `Dina sparade favoriter (${filteredEvents.length} st)`
+        : `Visar ${filteredEvents.length} evenemang`;
+      if (!filteredEvents.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = filteredEvents.map(ev => {
+        const live = isHappeningNow(ev), saved = savedIds.has(String(ev.id)), p = formatPrice(ev);
+        const cat = CATEGORY_STYLES[ev.category] || { badge: 'bg-slate-100 text-slate-700 border-slate-200' };
+        const dp = getDateBadgeParts(ev.start_time);
+        return `
+          <article class="bg-white rounded-2xl border ${live ? 'border-emerald-400 ring-1 ring-emerald-400/40' : 'border-limestone-200'} shadow-xs hover:shadow-md transition flex flex-col justify-between overflow-hidden">
+            <div class="p-5 space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 rounded-xl bg-limestone-100 border border-limestone-200 flex flex-col items-center py-1 shrink-0">
+                    <span class="text-[10px] font-bold text-baltic-700">${dp.weekday}</span>
+                    <span class="font-display text-lg font-extrabold text-slate-900 leading-none my-0.5">${dp.day}</span>
+                    <span class="text-[10px] font-semibold text-slate-500">${dp.month}</span>
+                  </div>
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${cat.badge}">${esc(ev.category)}</span>
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-limestone-100 text-slate-700">${esc(REGION_LABELS[ev.region] || ev.region)}</span>
+                    </div>
+                    <p class="text-xs font-semibold text-baltic-700">${esc(formatSwedishDateTime(ev.start_time, ev.end_time))}</p>
+                  </div>
+                </div>
+                <button type="button" onclick="toggleSaveEvent('${esc(ev.id)}')" class="p-2 rounded-xl border ${saved ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-limestone-50 border-limestone-200 text-slate-400'}">${saved ? '❤️' : '🤍'}</button>
+              </div>
+              <h2 class="font-display text-lg font-bold text-slate-900 leading-snug">${esc(ev.title)}</h2>
+              <p class="text-xs font-medium text-slate-600">📍 ${esc(ev.location_name)}</p>
+              <p class="text-sm text-slate-600 leading-relaxed line-clamp-3">${esc(ev.ai_summary)}</p>
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${p.isFree ? 'bg-sage-600/10 text-sage-700' : 'bg-slate-100 text-slate-800'}">${esc(p.label)}</span>
+                <span class="px-2.5 py-1 rounded-lg text-xs bg-limestone-50 text-slate-600 border border-limestone-200">${ev.is_indoor ? '🏠 Inomhus' : '🌲 Utomhus'}</span>
+              </div>
+            </div>
+            <div class="px-4 py-3 bg-limestone-50/90 border-t border-limestone-100 flex items-center justify-between gap-2">
+              <a href="${esc(ev.source_url)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-baltic-700 truncate max-w-[50%]">${esc(ev.source_name)} ↗</a>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="shareEvent('${esc(ev.id)}')" class="px-2 py-1 rounded-lg bg-white border border-limestone-300 text-xs">Dela</button>
+                <button type="button" onclick="downloadICS('${esc(ev.id)}')" class="px-2.5 py-1 rounded-lg bg-white border border-limestone-300 text-xs font-semibold">📅 Kalender</button>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    function initMap() {
+      if (mapInstance) return;
+      mapInstance = L.map('gotland-map').setView([57.50, 18.55], 9);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap', maxZoom: 19
+      }).addTo(mapInstance);
+      markersLayer = L.markerClusterGroup({ maxClusterRadius: 40 }).addTo(mapInstance);
+    }
+
+    function updateMapMarkers() {
+      initMap();
+      markersLayer.clearLayers();
+      const bounds = [];
+      filteredEvents.forEach(ev => {
+        if (!ev.lat || !ev.lng) return;
+        const cat = CATEGORY_STYLES[ev.category] || { pin: '#164863' };
+        const icon = L.divIcon({
+          className: 'custom-pin',
+          html: `<div style="background:${cat.pin};width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>`,
+          iconSize: [22, 22], iconAnchor: [11, 22]
+        });
+        const m = L.marker([ev.lat, ev.lng], { icon });
+        m.bindPopup(`<div class="space-y-1 max-w-[220px]"><h3 class="font-bold text-sm">${esc(ev.title)}</h3><p class="text-xs">🕒 ${esc(formatSwedishDateTime(ev.start_time, ev.end_time))}</p><p class="text-xs">📍 ${esc(ev.location_name)}</p><a href="${esc(ev.source_url)}" target="_blank" class="text-xs font-semibold text-sky-700">Läs mer →</a></div>`);
+        markersLayer.addLayer(m);
+        bounds.push([ev.lat, ev.lng]);
+      });
+      if (bounds.length) mapInstance.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
+    }
+
+    function setView(v) {
+      currentView = v;
+      document.getElementById('list-view').classList.toggle('hidden', v === 'map');
+      document.getElementById('map-view').classList.toggle('hidden', v !== 'map');
+      if (v === 'map') { updateMapMarkers(); setTimeout(() => mapInstance && mapInstance.invalidateSize(), 100); }
+      else applyFilters();
+    }
+
+    function setCategoryQuick(cat) {
+      filterState.category = cat;
+      document.querySelectorAll('.cat-chip').forEach(b => {
+        b.className = b.dataset.cat === cat
+          ? 'cat-chip shrink-0 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-baltic-700 text-white'
+          : 'cat-chip shrink-0 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-slate-700 border border-limestone-200';
+      });
+      applyFilters();
+    }
+
+    function setDatePreset(p) {
+      filterState.datePreset = p;
+      document.querySelectorAll('.date-pill').forEach(b => {
+        b.className = b.dataset.date === p
+          ? 'date-pill shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-baltic-700 text-white'
+          : 'date-pill shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-limestone-100 text-slate-700';
+      });
+      applyFilters();
+    }
+
+    function toggleAdvancedFilters() {
+      document.getElementById('advanced-filters').classList.toggle('hidden');
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      filterState.search = '';
+      applyFilters();
+    }
+
+    function resetAllFilters() {
+      clearSearch();
+      setDatePreset('all');
+      setCategoryQuick('all');
+      filterState.region = 'all';
+      filterState.price = 'all';
+      filterState.audience = 'all';
+      applyFilters();
+    }
+
+    function downloadICS(id) {
+      const ev = allEvents.find(x => String(x.id) === String(id));
+      if (!ev) return;
+      const fmt = iso => new Date(iso).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const end = ev.end_time ? fmt(ev.end_time) : fmt(new Date(new Date(ev.start_time).getTime() + 7200000).toISOString());
+      const ics = [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT',
+        `DTSTART:${fmt(ev.start_time)}`, `DTEND:${end}`,
+        `SUMMARY:${ev.title}`, `LOCATION:${ev.location_name}`,
+        'END:VEVENT', 'END:VCALENDAR'
+      ].join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+      a.download = 'evenemang.ics';
+      a.click();
+      showToast('Kalenderfil sparad!');
+    }
+
+    function showToast(m) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = m;
+      t.classList.remove('translate-y-24', 'opacity-0');
+      setTimeout(() => t.classList.add('translate-y-24', 'opacity-0'), 2500);
+    }
+
+    function esc(s) {
+      return s == null ? '' : String(s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('search-input').addEventListener('input', e => { filterState.search = e.target.value.trim(); applyFilters(); });
+      document.getElementById('date-from').addEventListener('change', e => { filterState.dateFrom = e.target.value; setDatePreset('custom'); });
+      document.getElementById('date-to').addEventListener('change', e => { filterState.dateTo = e.target.value; setDatePreset('custom'); });
+      document.getElementById('filter-region').addEventListener('change', e => { filterState.region = e.target.value; applyFilters(); });
+      document.getElementById('filter-price').addEventListener('change', e => { filterState.price = e.target.value; applyFilters(); });
+      document.getElementById('filter-audience').addEventListener('change', e => { filterState.audience = e.target.value; applyFilters(); });
+      document.getElementById('toggle-live').addEventListener('change', e => { filterState.onlyLive = e.target.checked; applyFilters(); });
+      document.getElementById('toggle-indoor').addEventListener('change', e => { filterState.onlyIndoor = e.target.checked; applyFilters(); });
+      document.getElementById('toggle-noprebook').addEventListener('change', e => { filterState.onlyNoPrebook = e.target.checked; applyFilters(); });
+      loadEvents();
+    });
+  </script>
+</body>
+</html>
