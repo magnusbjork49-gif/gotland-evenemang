@@ -4,13 +4,14 @@
     { "name": "Gotland.com Idrott & Friluftsliv", "url": "https://gotland.com/besoka-uppleva/friluftsliv-natur/evenemang-idrott-och-friluftsliv/", "region": "visby", "type": "sport", "lat": 57.6348, "lng": 18.2948 },
     { "name": "Gotlands Sportkalender (Alla divisioner)", "url": "https://gotlandgamefinder.app/", "region": "visby", "type": "sport", "lat": 57.6256, "lng": 18.3182 },
     { "name": "Idrottens Ö – Evenemang", "url": "https://idrottenso.se/evenemang-pa-gotland/", "region": "visby", "type": "sport", "lat": 57.6256, "lng": 18.3182 },
-    { "name": "Gotlands Museum Program", "url": "https://www.gotlandsmuseum.se/kalendarium/", "region": "visby", "type": "calendar", "lat": 57.6414, "lng": 18.2923 },
-    { "name": "Svenska Loppisar – Gotland", "url": "https://svenskaloppisar.se/gotland/", "region": "visby", "type": "market", "lat": 57.6348, "lng": 18.2948 },
+    { "name": "Vadhänderi Gotland", "url": "https://vadhanderi.se/gotland/", "region": "visby", "type": "calendar", "lat": 57.6348, "lng": 18.2948 },
+    { "name": "Gotlands Nyheter – Evenemang & Marknader", "url": "https://gotlandsnyheter.se/", "region": "visby", "type": "calendar", "lat": 57.6348, "lng": 18.2948 },
     { "name": "Norra Gotlands pastorat", "url": "https://www.svenskakyrkan.se/norragotland/kalender", "region": "norra", "type": "church", "lat": 57.8260, "lng": 18.9210 },
-    { "name": "Visby domkyrkoförsamling", "url": "https://www.svenskakyrkan.se/visby", "region": "visby", "type": "church", "lat": 57.6419, "lng": 18.2974 },
-    { "name": "Romaklosters pastorat", "url": "https://www.svenskakyrkan.se/romakloster", "region": "mellersta", "type": "church", "lat": 57.5284, "lng": 18.4426 },
-    { "name": "Klinte pastorat", "url": "https://www.svenskakyrkan.se/klinte", "region": "mellersta", "type": "church", "lat": 57.3879, "lng": 18.2036 },
-    { "name": "Sudrets pastorat", "url": "https://www.svenskakyrkan.se/sudret", "region": "sodra", "type": "church", "lat": 57.0345, "lng": 18.2683 }
+    { "name": "Visby domkyrkoförsamling", "url": "https://www.svenskakyrkan.se/visby/kalender", "region": "visby", "type": "church", "lat": 57.6419, "lng": 18.2974 },
+    { "name": "Romaklosters pastorat", "url": "https://www.svenskakyrkan.se/romakloster/kalender", "region": "mellersta", "type": "church", "lat": 57.5284, "lng": 18.4426 },
+    { "name": "Eskelhems pastorat (Tofta & Stenkumla)", "url": "https://www.svenskakyrkan.se/eskelhem/kalender", "region": "mellersta", "type": "church", "lat": 57.5015, "lng": 18.1652 },
+    { "name": "Klinte pastorat", "url": "https://www.svenskakyrkan.se/klinte/kalender", "region": "mellersta", "type": "church", "lat": 57.3879, "lng": 18.2036 },
+    { "name": "Sudrets pastorat", "url": "https://www.svenskakyrkan.se/sudrets-pastorat/kalender", "region": "sodra", "type": "church", "lat": 57.0345, "lng": 18.2683 }
   ],
   "facebook_pages": [
     { "name": "Wisby Strand", "url": "https://www.facebook.com/wisbystrand", "region": "visby", "frequency": "twice_weekly", "lat": 57.6417, "lng": 18.2886 },
@@ -28,6 +29,7 @@
     { "name": "Fårösunds Fästning", "url": "https://www.facebook.com/farosundsfastning", "region": "norra", "frequency": "weekly", "lat": 57.8617, "lng": 19.0558 },
     { "name": "Rute Stenugnsbageri", "url": "https://www.facebook.com/rutestenugnsbageri", "region": "norra", "frequency": "weekly", "lat": 57.8264, "lng": 18.9218 },
     { "name": "Lärbro Sockenförening", "url": "https://www.facebook.com/larbrosocken", "region": "norra", "frequency": "weekly", "lat": 57.7885, "lng": 18.7915 },
+    { "name": "Ladans Langos Tofta", "url": "https://www.facebook.com/ladanslangos", "region": "mellersta", "frequency": "weekly", "lat": 57.5186, "lng": 18.1492 },
     { "name": "Gotlandståget Dalhem", "url": "https://www.facebook.com/gotlandstaget", "region": "mellersta", "frequency": "weekly", "lat": 57.5519, "lng": 18.5342 },
     { "name": "Hamnkrogen Klintehamn", "url": "https://www.facebook.com/hamnkrogenklintehamn", "region": "mellersta", "frequency": "weekly", "lat": 57.3886, "lng": 18.1945 },
     { "name": "Stelor", "url": "https://www.facebook.com/hotellstelor", "region": "sodra", "frequency": "weekly", "lat": 57.3385, "lng": 18.1631 },
