@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import hashlib
 import datetime
 import requests
@@ -8,15 +9,13 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-# Miljövariabler (läggs in under GitHub Secrets)
-SUPABASE_URL = os.environ["SUPABASE_URL"]
-SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_KEY"] # Service Role Key för skrivning
-GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
-APIFY_TOKEN = os.environ.get("APIFY_TOKEN", "")
+SUPABASE_URL = os.environ["SUPABASE_URL"].strip().rstrip("/")
+SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_KEY"].strip()
+GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
+APIFY_TOKEN = os.environ.get("APIFY_TOKEN", "").strip()
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-# Strukturerat svarsformat som Gemini tvingas följa
 class CleanedEvent(BaseModel):
     is_valid_event: bool = Field(description="True endast om det är ett publikt evenemang med datum. False för reklam, öppettider, ordinarie gudstjänster eller efterlysningar.")
     title: str = Field(description="Kort, tydlig rubrik på svenska")
@@ -36,22 +35,25 @@ class CleanedEvent(BaseModel):
     ai_summary: str = Field(description="Max två korta, informativa meningar utan säljfloskler.")
 
 def fetch_open_calendar_text(url: str) -> str:
-    """Hämtar ren text från öppna webbsidor (kyrkor & kalendrar) helt gratis."""
+    """Hämtar ren text från öppna webbsidor."""
     try:
-        headers = {"User-Agent": "Mozilla/5.0 (compatible; GotlandEventBot/1.0)"}
-        resp = requests.get(url, headers=headers, timeout=15)
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept-Language": "sv-SE,sv;q=0.9,en;q=0.8"
+        }
+        resp = requests.get(url, headers=headers, timeout=20)
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
-        for tag in soup(["script", "style", "nav", "footer"]):
+        for tag in soup(["script", "style", "nav", "footer", "header"]):
             tag.decompose()
-        lines = [line.strip() for line in soup.get_text("\n").splitlines() if len(line.strip()) > 15]
-        return "\n".join(lines[:180]) # Begränsa till första 180 relevanta raderna
+        lines = [line.strip() for line in soup.get_text("\n").splitlines() if len(line.strip()) > 12]
+        return "\n".join(lines[:250])
     except Exception as e:
-        print(f"Fel vid hämtning av {url}: {e}")
+        print(f"VARNING - Kunde inte hämta {url}: {e}")
         return ""
 
 def fetch_apify_facebook(urls: list[str]) -> list[dict]:
-    """Hämtar senaste 2 inläggen per FB-sida via Apify (text-only för minimal kostnad)."""
+    """Hämtar senaste 2 inläggen per FB-sida via Apify."""
     if not APIFY_TOKEN or not urls:
         return []
     endpoint = f"https://api.apify.com/v2/acts/apify~facebook-posts-scraper/run-sync-get-dataset-items?token={APIFY_TOKEN}"
@@ -67,7 +69,7 @@ def fetch_apify_facebook(urls: list[str]) -> list[dict]:
         return []
 
 def clean_with_gemini(raw_text: str, source_name: str, default_region: str) -> list[CleanedEvent]:
-    """Låter Gemini extrahera och städa evenemang ur råtext."""
+    """Extraherar evenemang med automatisk retry vid tillfällig överbelastning (503)."""
     today = datetime.date.today().isoformat()
     prompt = f"""
     Dagens datum är {today}. Analysera följande text från källan '{source_name}' (standardregion: {default_region}) på Gotland.
@@ -75,29 +77,36 @@ def clean_with_gemini(raw_text: str, source_name: str, default_region: str) -> l
     VIKTIGT:
     - Ignorera ordinarie söndagsgudstjänster utan särskilt program, vanliga öppettider, efterlysningar eller ren reklam.
     - Om pris saknas, sätt 0. Om det är en nattklubb/sen pubkväll efter kl 21, inkludera INTE barn i target_ages.
-    - Ange exakta koordinater på Gotland för platsen.
+    - Ange rimliga koordinater på Gotland för platsen.
 
     RÅTEXT:
-    {raw_text[:8000]}
+    {raw_text[:9000]}
     """
-    try:
-        response = client.models.generate_content(
-            model="gemini-3.5-flash",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=list[CleanedEvent],
-                temperature=0.1,
-            ),
-        )
-        raw_list = json.loads(response.text)
-        return [CleanedEvent(**item) for item in raw_list if item.get("is_valid_event")]
-    except Exception as e:
-        print(f"Gemini-fel för {source_name}: {e}")
-        return []
+    models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]
 
-def save_to_supabase(event: CleanedEvent, source_type: str, source_name: str, source_url: str):
-    """Sparar eller uppdaterar evenemanget i Supabase utan att skapa dubbletter."""
+    for attempt, model_name in enumerate(models_to_try, start=1):
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=list[CleanedEvent],
+                    temperature=0.1,
+                ),
+            )
+            raw_list = json.loads(response.text)
+            valid = [CleanedEvent(**item) for item in raw_list if item.get("is_valid_event")]
+            print(f"  -> {source_name}: AI hittade {len(valid)} giltiga evenemang (med {model_name})")
+            return valid
+        except Exception as e:
+            print(f"  -> Försök {attempt} ({model_name}) misslyckades för {source_name}: {e}")
+            if attempt < len(models_to_try):
+                time.sleep(8)
+    return []
+
+def save_to_supabase(event: CleanedEvent, source_type: str, source_name: str, source_url: str) -> bool:
+    """Sparar eller uppdaterar evenemanget i Supabase."""
     date_part = event.start_time[:10]
     dedupe_raw = f"{event.title.lower().strip()}_{date_part}_{event.region}"
     dedupe_key = hashlib.md5(dedupe_raw.encode("utf-8")).hexdigest()
@@ -129,30 +138,38 @@ def save_to_supabase(event: CleanedEvent, source_type: str, source_name: str, so
         "apikey": SUPABASE_SERVICE_KEY,
         "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
         "Content-Type": "application/json",
-        "Prefer": "resolution=merge-duplicates"
+        "Prefer": "resolution=merge-duplicates,return=minimal"
     }
-    resp = requests.post(f"{SUPABASE_URL}/rest/v1/events", headers=headers, json=data, timeout=15)
-    if resp.status_code not in (200, 201):
-        print(f"Supabase-fel ({resp.status_code}): {resp.text}")
+    resp = requests.post(
+        f"{SUPABASE_URL}/rest/v1/events?on_conflict=dedupe_key",
+        headers=headers,
+        json=data,
+        timeout=15
+    )
+    if resp.status_code not in (200, 201, 204):
+        raise RuntimeError(f"Supabase nekade skrivning ({resp.status_code}): {resp.text}")
+    return True
 
 def main():
     with open("sources.json", "r", encoding="utf-8") as f:
         sources = json.load(f)
 
-    # 1. Öppna kalendrar & kyrkor (körs varje natt - 0 kr)
-    for cal in sources["open_calendars"]:
-        print(f"Läser öppen kalender: {cal['name']}")
+    total_saved = 0
+
+    for cal in sources.get("open_calendars", []):
+        print(f"Läser källa: {cal['name']} ({cal['url']})")
         text = fetch_open_calendar_text(cal["url"])
         if text:
+            print(f"  -> Hämtade {len(text)} tecken text")
             events = clean_with_gemini(text, cal["name"], cal["region"])
             for ev in events:
-                save_to_supabase(ev, cal["type"], cal["name"], cal["url"])
+                if save_to_supabase(ev, cal["type"], cal["name"], cal["url"]):
+                    total_saved += 1
 
-    # 2. Facebook-sidor (daily körs varje dag; twice_weekly körs måndag=0 & torsdag=3)
     weekday = datetime.date.today().weekday()
     fb_to_run = [
-        p for p in sources["facebook_pages"]
-        if p["frequency"] == "daily" or (p["frequency"] == "twice_weekly" and weekday in (0, 3))
+        p for p in sources.get("facebook_pages", [])
+        if p.get("frequency") == "daily" or (p.get("frequency") == "twice_weekly" and weekday in (0, 3))
     ]
     if fb_to_run:
         posts = fetch_apify_facebook([p["url"] for p in fb_to_run])
@@ -162,7 +179,10 @@ def main():
             if len(text) > 30:
                 events = clean_with_gemini(text, page_url, "visby")
                 for ev in events:
-                    save_to_supabase(ev, "facebook", ev.location_name, post.get("url", page_url))
+                    if save_to_supabase(ev, "facebook", ev.location_name, post.get("url", page_url)):
+                        total_saved += 1
+
+    print(f"KLART! Totalt sparade/uppdaterade evenemang i Supabase: {total_saved}")
 
 if __name__ == "__main__":
     main()
