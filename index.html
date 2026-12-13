@@ -142,4 +142,16 @@
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Eget datumintervall</label>
             <div class="flex items-center gap-1.5">
-              <input id="date-from" type="date" class="w-full px-2 py-1.5 rounded-xl border border-limestone-300 bg-limestone-50 text
+              <input id="date-from" type="date" class="w-full px-2 py-1.5 rounded-xl border border-limestone-300 bg-limestone-50 text-xs" />
+              <span class="text-slate-400">–</span>
+              <input id="date-to" type="date" class="w-full px-2 py-1.5 rounded-xl border border-limestone-300 bg-limestone-50 text-xs" />
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 cursor-pointer text-xs font-medium"><input id="toggle-live" type="checkbox" /><span>🟢 Pågår just nu</span></label>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 cursor-pointer text-xs font-medium"><input id="toggle-indoor" type="checkbox" /><span>🏠 Endast inomhus</span></label>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-limestone-200 bg-limestone-50 cursor-pointer text-xs font-medium"><input id="toggle-noprebook" type="checkbox" /><span>Ingen förbokning</span></label>
+          </div>
+          <button type
