@@ -1,0 +1,58 @@
+{
+  "open_calendars": [
+    {
+      "name": "Svenska kyrkan – Visby stift",
+      "url": "https://www.svenskakyrkan.se/visbystift/kalender",
+      "region": "visby",
+      "type": "church"
+    },
+    {
+      "name": "Norra Gotlands pastorat",
+      "url": "https://www.svenskakyrkan.se/norragotland/kalender",
+      "region": "norra",
+      "type": "church"
+    },
+    {
+      "name": "Romaklosters pastorat",
+      "url": "https://www.svenskakyrkan.se/romakloster/kalender",
+      "region": "mellersta",
+      "type": "church"
+    },
+    {
+      "name": "Klinte pastorat",
+      "url": "https://www.svenskakyrkan.se/klinte/kalender",
+      "region": "mellersta",
+      "type": "church"
+    },
+    {
+      "name": "Sudrets pastorat",
+      "url": "https://www.svenskakyrkan.se/sudret/kalender",
+      "region": "sodra",
+      "type": "church"
+    },
+    {
+      "name": "Gotland.com Evenemang",
+      "url": "https://gotland.com/besoka-uppleva/alla-evenemang/",
+      "region": "visby",
+      "type": "calendar"
+    }
+  ],
+  "facebook_pages": [
+    { "name": "Wisby Strand", "url": "https://www.facebook.com/wisbystrand", "region": "visby", "frequency": "daily" },
+    { "name": "Donners Event", "url": "https://www.facebook.com/donnersevent", "region": "visby", "frequency": "daily" },
+    { "name": "Visby IBK", "url": "https://www.facebook.com/visbyibk", "region": "visby", "frequency": "daily" },
+    { "name": "Gotlands Museum", "url": "https://www.facebook.com/gotlandsmuseum", "region": "visby", "frequency": "daily" },
+    { "name": "Fårösunds Fästning", "url": "https://www.facebook.com/farosundsfastning", "region": "norra", "frequency": "daily" },
+    { "name": "Rute Stenugnsbageri", "url": "https://www.facebook.com/rutestenugnsbageri", "region": "norra", "frequency": "twice_weekly" },
+    { "name": "Lärbro Sockenförening", "url": "https://www.facebook.com/larbrosocken", "region": "norra", "frequency": "twice_weekly" },
+    { "name": "Gotlandståget Dalhem", "url": "https://www.facebook.com/gotlandstaget", "region": "mellersta", "frequency": "twice_weekly" },
+    { "name": "Stelor", "url": "https://www.facebook.com/hotellstelor", "region": "sodra", "frequency": "twice_weekly" },
+    { "name": "När och Närkar", "url": "https://www.facebook.com/narocharkar", "region": "sodra", "frequency": "twice_weekly" }
+  ],
+  "instagram_profiles": [
+    { "username": "visbybors", "region": "visby", "frequency": "daily" },
+    { "username": "jodabarochkok", "region": "visby", "frequency": "daily" },
+    { "username": "surflogiet", "region": "mellersta", "frequency": "twice_weekly" },
+    { "username": "brunadorren", "region": "sodra", "frequency": "twice_weekly" }
+  ]
+}
