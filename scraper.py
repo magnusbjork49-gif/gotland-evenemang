@@ -1,7 +1,9 @@
 import os
+import re
 import json
 import time
 import hashlib
+from difflib import SequenceMatcher
 from datetime import datetime, timezone
 import requests
 from bs4 import BeautifulSoup
@@ -18,7 +20,7 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 def should_run_today(frequency: str) -> bool:
     """Styr körfrekvens så Apifys gratiskvot räcker hela månaden."""
     if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
-        return True  # Vid manuell körning hämtas allt direkt
+        return True
     weekday = datetime.now(timezone.utc).weekday()  # 0=mån ... 6=sön
     if frequency == "daily":
         return True
@@ -40,7 +42,7 @@ def fetch_webpage_text(url: str) -> str:
         for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
             tag.decompose()
         lines = [line.strip() for line in soup.get_text(separator="\n").splitlines() if line.strip()]
-        return "\n".join(lines)[:18000]
+        return "\n".join(lines)[:20000]
     except Exception as e:
         print(f"Kunde inte läsa {url}: {e}")
         return ""
@@ -132,6 +134,73 @@ def fetch_apify_instagram(profiles: list) -> list:
         return []
 
 
+def normalize_text(txt: str) -> str:
+    txt = txt.lower().strip()
+    txt = re.sub(r"[^a-zåäö0-9\s]", "", txt)
+    txt = re.sub(r"\s+", " ", txt)
+    return txt
+
+
+def are_events_duplicate(ev1: dict, ev2: dict) -> bool:
+    """Avgör om två evenemang är samma händelse trots olika titelformulering."""
+    date1 = str(ev1.get("start_time", ""))[:10]
+    date2 = str(ev2.get("start_time", ""))[:10]
+    if date1 != date2:
+        return False
+
+    t1 = normalize_text(ev1.get("title", ""))
+    t2 = normalize_text(ev2.get("title", ""))
+    if not t1 or not t2:
+        return False
+
+    # Exakt eller delsträngsmatchning på titel samma dag
+    if t1 == t2 or (len(t1) > 10 and t1 in t2) or (len(t2) > 10 and t2 in t1):
+        return True
+
+    # Likhetsgrad på titel (>72 %)
+    title_sim = SequenceMatcher(None, t1, t2).ratio()
+    if title_sim >= 0.72:
+        return True
+
+    # Samma klockslag + någorlunda lika titel (>55 %) eller samma plats
+    time1 = str(ev1.get("start_time", ""))[11:16]
+    time2 = str(ev2.get("start_time", ""))[11:16]
+    loc1 = normalize_text(ev1.get("location_name", ""))
+    loc2 = normalize_text(ev2.get("location_name", ""))
+    loc_sim = SequenceMatcher(None, loc1, loc2).ratio() if (loc1 and loc2) else 0
+
+    if time1 == time2 and (title_sim >= 0.55 or (loc_sim >= 0.75 and title_sim >= 0.42)):
+        return True
+
+    return False
+
+
+def deduplicate_events(events: list) -> list:
+    """Slår ihop dubbletter och behåller den mest informativa beskrivningen."""
+    unique_events = []
+    source_priority = {"church": 1, "calendar": 2, "sport": 2, "facebook": 3, "instagram": 4}
+
+    for ev in events:
+        matched_idx = None
+        for idx, existing in enumerate(unique_events):
+            if are_events_duplicate(ev, existing):
+                matched_idx = idx
+                break
+
+        if matched_idx is None:
+            unique_events.append(ev)
+        else:
+            existing = unique_events[matched_idx]
+            # Behåll den med längst AI-sammanfattning eller högst källprioritet
+            existing_prio = source_priority.get(existing.get("source_type"), 5)
+            new_prio = source_priority.get(ev.get("source_type"), 5)
+            if len(ev.get("ai_summary", "")) > len(existing.get("ai_summary", "")) + 25 or new_prio < existing_prio:
+                ev["dedupe_key"] = existing["dedupe_key"]
+                unique_events[matched_idx] = ev
+
+    return unique_events
+
+
 def extract_events_with_gemini(source: dict, raw_text: str) -> list:
     if not raw_text.strip():
         return []
@@ -145,11 +214,15 @@ Du är en redaktör för "Vad händer på Gotland?". Dagens datum är {today_str
 Analysera texten nedan från "{source['name']}" ({source['url']}) och extrahera ALLA kommande publika evenemang på Gotland från och med {today_str}.
 
 VIKTIGA REGLER:
-1. TA MED: Konserter, trubadurer, liveband, pubquiz, standup, teater, loppisar, bakluckeloppisar, auktioner, skivmässor, boksigneringar, provsmakningar, marknader, utställningar, gudstjänster/musik i kyrkan, föreläsningar och idrottsmatcher.
-2. IDROTT: Ta ENDAST med hemmamatcher eller tävlingar som spelas PÅ GOTLAND. Ignorera bortamatcher på fastlandet.
-3. IGNORERA: Vanliga dagens lunch-menyer, generella rabatter ("20% på skor"), öppettider utan särskilt program, och evenemang som redan varit före {today_str}.
-4. PLATS & KOORDINATER: Om exakt gatuadress/lokal saknas i inlägget, använd arrangörens standardplats "{source['name']}" och koordinaterna lat={default_lat}, lng={default_lng}.
-5. PRIS: Om gratis/fri entré, sätt price_adult=0. Om pris saknas, sätt price_adult=0.
+1. TA MED: Konserter, trubadurer, liveband, pubquiz, standup, teater, loppisar, bakluckeloppisar, auktioner, marknader, utställningar, gudstjänster/musik i kyrkan, föreläsningar, samt publik idrott (senior- och ungdomsmatcher, Gotland Floorball League/GFL, poolspel/sammandrag och cuper).
+2. IDROTT & LAGET.SE:
+   - Ta ENDAST med hemmamatcher, sammandrag eller cuper som spelas PÅ GOTLAND. Ignorera bortamatcher på fastlandet.
+   - IGNORERA vanlig veckoträning ("Träning", "Fys", "Extraträning", "Ledarmöte").
+   - Om det är flera ungdomsmatcher samma dag i samma hall/idrottsplats (t.ex. sammandrag i Södervärnshallen eller ICA Maxi Arena), slå gärna ihop dem till ett tydligt samlingsevent (t.ex. "Ungdomsinnebandy – Matcher i Södervärnshallen") med målgrupp ["barn_6_12", "ungdom"].
+   - Matcher i Gotland Floorball League (GFL) och seniormatcher ska alltid tas med som egna matcher.
+3. IGNORERA: Vanliga lunchmenyer, rabatter, öppettider utan program och händelser före {today_str}.
+4. PLATS & KOORDINATER: Om exakt gatuadress/hall saknas, använd arrangörens standardplats "{source['name']}" och koordinaterna lat={default_lat}, lng={default_lng}.
+5. PRIS: Om gratis/fri entré eller pris saknas, sätt price_adult=0.
 6. KATEGORI (välj exakt en): "Musik & Scen", "Marknad & Loppis", "Sport & Motion", "Kultur & Utställning", "Mat & Dryck", "Familj & Barn", "Kyrka & Tradition".
 7. REGION (välj exakt en): "visby", "norra", "mellersta", "sodra" (standard för denna källa: "{source.get('region', 'visby')}").
 8. MÅLGRUPP (target_ages): lista med passande värden ur ["alla_aldrar", "barn_0_5", "barn_6_12", "ungdom", "vuxna", "senior"].
@@ -180,11 +253,10 @@ TEXT ATT ANALYSERA:
             for ev in data:
                 if not ev.get("title") or not ev.get("start_time"):
                     continue
-                # Dubblettnyckel baserad på datum + plats + första 14 tecknen i titeln
                 date_part = str(ev["start_time"])[:10]
-                loc_part = str(ev.get("location_name", source["name"])).lower().strip()[:18]
-                title_part = str(ev["title"]).lower().strip()[:14]
-                dedupe_raw = f"{date_part}|{loc_part}|{title_part}"
+                hour_part = str(ev["start_time"])[11:13]
+                title_norm = normalize_text(str(ev["title"]))[:16]
+                dedupe_raw = f"{date_part}|{hour_part}|{title_norm}"
                 dedupe_key = hashlib.sha256(dedupe_raw.encode("utf-8")).hexdigest()[:32]
 
                 cleaned.append({
@@ -218,9 +290,11 @@ TEXT ATT ANALYSERA:
 def upsert_to_supabase(events: list):
     if not events:
         return
-    # Deduplicera i minnet innan sändning så inte samma batch krockar med sig själv
-    unique_map = {ev["dedupe_key"]: ev for ev in events}
-    unique_events = list(unique_map.values())
+
+    # 1. Rensa bort dubbletter mellan olika källor innan uppladdning
+    before_count = len(events)
+    unique_events = deduplicate_events(events)
+    print(f"Dubblettkontroll: {before_count} -> {len(unique_events)} unika evenemang")
 
     headers = {
         "apikey": SUPABASE_KEY,
@@ -240,7 +314,7 @@ def main():
 
     all_extracted = []
 
-    # 1. Öppna kalendrar & sportsajter (körs varje natt, gratis)
+    # 1. Öppna kalendrar & sportsajter
     for src in sources.get("open_calendars", []):
         print(f"Läser öppen källa: {src['name']}...")
         text = fetch_webpage_text(src["url"])
@@ -249,7 +323,7 @@ def main():
         all_extracted.extend(events)
         time.sleep(2)
 
-    # 2. Facebook-sidor (krogar, butiker, sportklubbar, socknar)
+    # 2. Facebook-sidor
     fb_items = fetch_apify_facebook(sources.get("facebook_pages", []))
     for item in fb_items:
         print(f"Analyserar Facebook: {item['name']}...")
@@ -258,7 +332,7 @@ def main():
         all_extracted.extend(events)
         time.sleep(2)
 
-    # 3. Instagram-konton (krogar, kaféer, scener)
+    # 3. Instagram-konton
     ig_items = fetch_apify_instagram(sources.get("instagram_profiles", []))
     for item in ig_items:
         print(f"Analyserar Instagram: {item['name']}...")
@@ -268,7 +342,7 @@ def main():
         time.sleep(2)
 
     upsert_to_supabase(all_extracted)
-    print(f"KLART! Totalt behandlade evenemang: {len(all_extracted)}")
+    print(f"KLART! Totalt unika evenemang sparade: {len(deduplicate_events(all_extracted))}")
 
 
 if __name__ == "__main__":
