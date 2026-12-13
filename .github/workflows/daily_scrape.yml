@@ -18,8 +18,7 @@ jobs:
           python-version: '3.11'
 
       - name: Installera paket
-        run: pip install requests beautifulsoup4 google-genai google-generativeai supabase apify-client
-
+        run: pip install requests beautifulsoup4 google-genai
       - name: Kör insamlingsskript
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
