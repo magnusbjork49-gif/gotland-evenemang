@@ -32,38 +32,66 @@ def should_run_today(frequency: str) -> bool:
     return True
 
 
-def is_generic_listing_url(url: str, base_source_url: str) -> bool:
-    """Avgör om en URL bara är en allmän huvud-/listningssida snarare än ett specifikt objekt."""
+def is_blocked_or_generic_url(url: str, base_source_url: str) -> bool:
+    """Returnerar True om URL:en är en egen GitHub-länk, startsida eller allmän listningssida."""
     if not url:
         return True
-    u_clean = url.rstrip("/").lower()
-    b_clean = (base_source_url or "").rstrip("/").lower()
-    if u_clean == b_clean:
+    u_clean = url.strip().rstrip("/").lower()
+    b_clean = (base_source_url or "").strip().rstrip("/").lower()
+
+    # Blockera er egen app/GitHub
+    if "github.io" in u_clean or "github.com" in u_clean:
         return True
-    generic_markers = ("alla-evenemang", "/evenemang", "/kalender", "/events", "/nyheter")
+
+    # Blockera exakt samma URL som källans huvudsida
+    if b_clean and u_clean == b_clean:
+        return True
+
     parsed = urlparse(u_clean)
-    path = parsed.path.rstrip("/")
-    if not path or any(path.endswith(m) for m in generic_markers):
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
         return True
+
+    path = parsed.path.rstrip("/")
+    query = parsed.query.strip()
+
+    # Rene startsidor utan sökväg eller ID-parametrar
+    if not path and not query:
+        return True
+
+    # Allmänna listningssidor utan specifik undersida/query-param
+    generic_suffixes = (
+        "/alla-evenemang",
+        "/evenemang",
+        "/kalender",
+        "/events",
+        "/nyheter",
+        "/uppleva",
+        "/marknader",
+    )
+    if not query and any(path.endswith(s) for s in generic_suffixes):
+        return True
+
     return False
 
 
 def sanitize_event_url(candidate_url: str, source_url: str) -> str:
-    """Returnerar en specifik URL om den verkar peka på ett enskilt evenemang/inlägg, annars tom sträng."""
+    """Godkänner bara riktiga externa djuplänkar till ett enskilt evenemang/inlägg."""
     if not candidate_url:
         return ""
     cand = candidate_url.strip()
-    if not cand.startswith(("http://", "https://")):
-        cand = urljoin(source_url, cand)
-    if not cand.startswith(("http://", "https://")):
+    if cand.startswith(("#", "mailto:", "tel:", "javascript:")):
         return ""
-    if is_generic_listing_url(cand, source_url):
+    if not cand.startswith(("http://", "https://")):
+        if not source_url:
+            return ""
+        cand = urljoin(source_url, cand)
+    if is_blocked_or_generic_url(cand, source_url):
         return ""
     return cand
 
 
 def fetch_webpage_content(url: str) -> str:
-    """Hämtar text och eventuella djupare evenemangslänkar från en webbsida."""
+    """Hämtar sidtext med eventuella enskilda evenemangslänkar inbakade direkt på rätt rad."""
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"
     }
@@ -72,29 +100,22 @@ def fetch_webpage_content(url: str) -> str:
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
 
-        links = []
-        seen_hrefs = set()
+        for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
+            tag.decompose()
+
         for a in soup.find_all("a", href=True):
             href = a["href"].strip()
             if not href or href.startswith(("#", "mailto:", "tel:", "javascript:")):
                 continue
             full_url = urljoin(url, href)
-            if full_url in seen_hrefs:
+            if is_blocked_or_generic_url(full_url, url):
                 continue
             label = re.sub(r"\s+", " ", a.get_text(" ", strip=True))
-            if label and len(label) >= 3 and not is_generic_listing_url(full_url, url):
-                seen_hrefs.add(full_url)
-                links.append(f"- {label[:100]} -> {full_url}")
+            if label:
+                a.replace_with(f"{label} [Länk: {full_url}]")
 
-        for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
-            tag.decompose()
         lines = [line.strip() for line in soup.get_text(separator="\n").splitlines() if line.strip()]
-        body_text = "\n".join(lines)[:16500]
-        links_block = "\n".join(links[:80])[:3500]
-
-        if links_block:
-            return f"{body_text}\n\nHITTADE LÄNKAR PÅ SIDAN:\n{links_block}"
-        return body_text
+        return "\n".join(lines)[:20000]
     except Exception as e:
         print(f"Kunde inte läsa {url}: {e}")
         return ""
@@ -284,8 +305,9 @@ VIKTIGA REGLER:
   - Matcher i Gotland Floorball League (GFL) och seniormatcher ska alltid tas med som egna matcher.
 3. IGNORERA: Vanliga lunchmenyer, rabatter, öppettider utan program och händelser före {today_str}.
 4. LÄNK TILL EVENEMANGET (event_url):
-  - Om texten innehåller en specifik länk/URL till just detta evenemang eller inlägg (t.ex. under "HITTADE LÄNKAR PÅ SIDAN" eller "[Inläggslänk: ...]"), ange den i "event_url".
-  - Om ingen specifik länk finns för evenemanget, sätt "event_url" till null (skriv INTE den generella listningssidan).
+  - Om en specifik länk/URL står DIREKT vid just detta evenemangs text (t.ex. "[Länk: ...]" eller "[Inläggslänk: ...]"), ange den i "event_url".
+  - Gissa eller låna ALDRIG en länk från ett annat evenemang, en grannrad eller en generell startsida/listningssida.
+  - Om ingen specifik länk finns direkt vid just detta evenemang, sätt "event_url" till null.
 5. PLATS & KOORDINATER: Om exakt gatuadress/hall saknas, använd arrangörens standardplats "{source['name']}" och koordinaterna lat={default_lat}, lng={default_lng}.
 6. PRIS: Om gratis/fri entré eller pris saknas, sätt price_adult=0.
 7. KATEGORI (välj exakt en): "Musik & Scen", "Marknad & Loppis", "Sport & Motion", "Kultur & Utställning", "Mat & Dryck", "Familj & Barn", "Kyrka & Tradition".
